@@ -5,27 +5,13 @@ import { db, storage } from '../lib/firebase';
 import { collection, updateDoc, doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { parseFile } from '../lib/parsers';
-import { LabSample } from '../types';
+import { buildSampleFromRow, isValidRow } from '../lib/sampleBuilder';
 import { useAuth } from '../lib/AuthContext';
 import { useProtocols } from '@/hooks/useProtocols';
 import { BRAND_COLOR } from '../lib/constants';
 import { FlaskConical } from 'lucide-react';
 
 export const FileUpload: React.FC = () => {
-  const parseDeNovixDate = (dateStr: string): Date => {
-    try {
-      const nativeDate = new Date(dateStr);
-      if (!isNaN(nativeDate.getTime())) return nativeDate;
-      const [datePart, timePart] = dateStr.split(' ');
-      const [day, month, year] = datePart.split('-').map(Number);
-      const [hours, minutes] = timePart.split(':').map(Number);
-      const date = new Date(year, month - 1, day, hours, minutes);
-      return isNaN(date.getTime()) ? new Date() : date;
-    } catch (e) {
-      return new Date();
-    }
-  };
-
   const parseAOPIFilename = (fileName: string) => {
     const regex = /^(.*?)(\d+)_(bf|red|green|result)_(.*)\.(png|jpg|jpeg|webp|pdf)$/i;
     const match = fileName.match(regex);
@@ -35,21 +21,6 @@ export const FileUpload: React.FC = () => {
       resultId: match[2],
       tag: match[3].toLowerCase()
     };
-  };
-
-  // Helper to find and parse numeric values from metadata, prioritizing specific keys
-  const getNumericValueFromMetadata = (metadata: Record<string, any>, keys: string[], defaultValue: number | undefined = undefined): number | undefined => {
-    for (const key of keys) {
-      const cleanedKey = key.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      const entry = Object.entries(metadata).find(([k]) => 
-        k.toUpperCase().replace(/[^A-Z0-9]/g, '') === cleanedKey
-      );
-      if (entry && (entry[1] !== undefined && entry[1] !== null && entry[1] !== '')) {
-        const parsed = parseFloat(String(entry[1]));
-        if (!isNaN(parsed)) return parsed;
-      }
-    }
-    return defaultValue;
   };
 
   const [uploading, setUploading] = useState(false);
@@ -79,16 +50,7 @@ export const FileUpload: React.FC = () => {
           return;
         }
 
-        const invalidRows = parsedRows.filter(row => {
-          const name = (row.sampleName || row.metadata?.['Sample Name'] || '').trim();
-          const hasName = name.length > 0;
-          const hasData =
-            row.wavelengths?.length > 0 ||
-            row.concentration != null ||
-            row.rfu != null ||
-            row.totalCells != null;
-          return !hasName || !hasData;
-        });
+        const invalidRows = parsedRows.filter(row => !isValidRow(row));
 
         if (invalidRows.length === parsedRows.length) {
           alert(
@@ -105,100 +67,24 @@ export const FileUpload: React.FC = () => {
           if (!proceed) return;
         }
 
-        const validRows = parsedRows.filter(row => {
-          const name = (row.sampleName || row.metadata?.['Sample Name'] || '').trim();
-          const hasData =
-            row.wavelengths?.length > 0 ||
-            row.concentration != null ||
-            row.rfu != null ||
-            row.totalCells != null;
-          return name.length > 0 && hasData;
-        });
+        const validRows = parsedRows.filter(isValidRow);
+        const activeProtocol = protocols.find(p => p.id === selectedProtocolId);
 
         for (const row of validRows) {
-          const measuredAt = row.rawDate 
-            ? parseDeNovixDate(row.rawDate) 
-            : new Date(csvFile.lastModified);
-
-          const cleanMetadata: Record<string, any> = {};
-          Object.entries(row.metadata || {}).forEach(([key, value]) => {
-            const trimmedKey = key.trim();
-            if (trimmedKey) {
-              cleanMetadata[trimmedKey] = typeof value === 'string' ? value.trim() : value;
-            }
+          const { sample, resultId } = buildSampleFromRow(row, {
+            userId: user.uid,
+            fileName: csvFile.name,
+            fallbackMeasuredAt: new Date(csvFile.lastModified),
+            protocol: activeProtocol,
           });
 
-          const findMeta = (part: string) => {
-            const partClean = part.toUpperCase().replace(/[^A-Z0-9]/g, '');
-            const entry = Object.entries(cleanMetadata).find(([k]) => 
-              k.toUpperCase().replace(/[^A-Z0-9]/g, '').includes(partClean)
-            );
-            return entry ? entry[1] : undefined;
-          };
-
-          const resultId = String(findMeta('ResultID') || findMeta('ID') || row.metadata?.['Result ID'] || '').trim();
-
-          const viabilityVal = getNumericValueFromMetadata(cleanMetadata, ['Viability', '% Viability']) ?? row.viability;
-          const totalVal = getNumericValueFromMetadata(cleanMetadata, ['TotalCells/mL', 'Total Cell Count', 'Total Count']) ?? row.totalCells;
-          const liveVal = getNumericValueFromMetadata(cleanMetadata, ['LiveCells/mL', 'Live Cell Count', 'Live Count']) ?? row.liveCells;
-          const deadVal = getNumericValueFromMetadata(cleanMetadata, ['DeadCells/mL', 'Dead Cell Count', 'Dead Count']) ?? row.deadCells;
-          const meanDiameterVal = getNumericValueFromMetadata(cleanMetadata, ['MeanDiameter', 'Mean Diameter (um)']);
-
-          const appName = (row.application || cleanMetadata['Application'] || '').trim().toUpperCase();
-          const metaKeys = Object.keys(cleanMetadata).map(k => k.toUpperCase());
-          const metaValues = Object.values(cleanMetadata).map(v => String(v).toUpperCase());
-          
-          const hasCellMarkers = metaKeys.some(k => k.includes('VIABILITY') || k.includes('CELLS/ML') || k.includes('CELL COUNT') || k.includes('AOPI')) || metaValues.some(v => v.includes('AOPI') || v.includes('CELLDROP'));
-          const isCellCount = row.wavelengths.length === 0 && (hasCellMarkers || appName.includes('CELL') || appName.includes('AOPI') || appName.includes('COUNT') || totalVal !== undefined);
-
-          const finalApp = isCellCount && (appName === 'CELL COUNT' || !appName) ? 'AOPI' : (appName || 'General Absorbance');
-
-          const cellCountData: import('../types').CellCountData | undefined = isCellCount
-            ? {
-                totalCells: totalVal ?? 0,
-                liveCells: liveVal ?? 0,
-                deadCells: deadVal ?? 0,
-                viability: viabilityVal ?? 0,
-                ...(meanDiameterVal != null ? { meanDiameter: meanDiameterVal } : {}),
-              }
-            : undefined;
-          
-          const activeProtocol = protocols.find(p => p.id === selectedProtocolId);
-          const finalMetadata: LabSample['metadata'] = {
-            ...cleanMetadata,
-            unit: row.unit || cleanMetadata['Units'] || 'AU',
-            cellCountData: cellCountData,
-            ...(activeProtocol ? { protocolName: activeProtocol.name } : {}),
-          };
-
-          const newSample: Omit<LabSample, 'id'> = {
-            userId: user.uid,
-            sampleName: (row.sampleName || cleanMetadata['Sample Name'] || csvFile?.name.replace(/\.[^/.]+$/, "") || "Unnamed").trim(),
-            projectId: null,
-            sampleType: isCellCount ? 'cell-count' : (row.wavelengths.length > 0 ? 'spectro' : 'fluor'),
-            application: activeProtocol?.application || finalApp || 'General Absorbance',
-            concentration: row.concentration || 0,
-            rfu: row.rfu || 0,
-            stockConcentration: row.stockConcentration || 0,
-            dilutionFactor: row.dilutionFactor || 1,
-            curveType: row.curveType || 'Linear',
-            ratios: row.ratios || {},
-            alerts: row.alerts || [],
-            measuredAt: measuredAt,
-            createdAt: serverTimestamp(),
-            data: { wavelengths: row.wavelengths, absorbance: row.absorbance },
-            images: {},
-            metadata: finalMetadata,
-            ...(activeProtocol?.id ? { protocolId: activeProtocol.id } : {}),
-          };
-
           const docRef = doc(collection(db, 'samples'));
-          
+
           if (resultId) {
             createdDocsMap.set(`id_${resultId}`, docRef.id);
           }
-          
-          batch.set(docRef, newSample);
+
+          batch.set(docRef, { ...sample, createdAt: serverTimestamp() });
         }
         
         await batch.commit();

@@ -18,7 +18,8 @@ export type ActiveModal =
   | 'leveyJennings'
   | 'protocol'
   | 'batchReport'
-  | 'spectralFingerprint';
+  | 'spectralFingerprint'
+  | 'ingestKeys';
 
 export interface DashboardModals {
   activeModal: ActiveModal;
@@ -39,6 +40,7 @@ export interface DashboardModals {
   openProtocol: () => void;
   openBatchReport: () => void;
   openSpectralFingerprint: () => void;
+  openIngestKeys: () => void;
 
   closeAll: () => void;
 }
@@ -75,6 +77,7 @@ export function useDashboardModals(): DashboardModals {
     openProtocol: () => setActiveModal('protocol'),
     openBatchReport: () => setActiveModal('batchReport'),
     openSpectralFingerprint: () => setActiveModal('spectralFingerprint'),
+    openIngestKeys: () => setActiveModal('ingestKeys'),
 
     closeAll,
   };

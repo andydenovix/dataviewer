@@ -108,6 +108,31 @@ export interface Protocol {
   createdAt?: FirestoreTimestamp;
 }
 
+/** Instrument / middleware API key. Document ID is the SHA-256 of the key. */
+export interface IngestKey {
+  id?: string;
+  userId: string;
+  name: string;
+  /** First characters of the key, for display only. */
+  displayPrefix: string;
+  /** Samples ingested with this key are shared with this lab. */
+  labId?: string | null;
+  /** Protocol applied to samples ingested with this key. */
+  protocolId?: string | null;
+  /** IANA zone of the lab, for instrument timestamps written without one. */
+  timeZone?: string | null;
+  createdAt?: FirestoreTimestamp;
+  lastUsedAt?: FirestoreTimestamp;
+}
+
+/** Recorded on samples that arrived automatically rather than via the upload UI. */
+export interface ImportSource {
+  via: 'api';
+  keyId: string;
+  keyName: string;
+  fileName?: string;
+}
+
 export interface LabSample {
   id?: string;
   userId: string;
@@ -134,6 +159,7 @@ export interface LabSample {
   lastModifiedAt?: FirestoreTimestamp;
   protocolId?: string;
   isDemo?: boolean;
+  importSource?: ImportSource;
   data?: SpectroData;
   imageUrl?: string;
   images?: Record<string, string>;

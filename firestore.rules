@@ -58,6 +58,24 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
     }
 
+    // Instrument API keys for /api/ingest. The document ID is the SHA-256 of the
+    // key; the plaintext is never stored. Owners create, list and revoke (delete)
+    // their own keys. A key may only share into a lab its creator belongs to
+    // (re-checked server-side on every ingest). No client updates: the server
+    // maintains lastUsedAt through the Admin SDK.
+    match /ingestKeys/{keyHash} {
+      allow read, delete: if request.auth != null && resource.data.get('userId', '') == request.auth.uid;
+      allow create: if request.auth != null
+        && keyHash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'name', 'displayPrefix', 'labId', 'protocolId', 'timeZone', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && (request.resource.data.get('labId', null) == null || isLabMember(request.resource.data.labId));
+    }
+
+    // ingestLog (import de-duplication) has no rule on purpose: only the
+    // server's Admin SDK reads and writes it.
+
     // Reference Spectra — owner only
     match /referenceSpectra/{spectrumId} {
       allow read, update, delete: if request.auth != null && resource.data.get('userId', '') == request.auth.uid;

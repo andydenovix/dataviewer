@@ -122,40 +122,77 @@ Generates a QR code linking to a mobile-friendly summary report for any sample o
 
 ### 13. REST API Endpoint for Direct Instrument Integration
 
-Data Vault exposes a POST endpoint that instruments or middleware can call directly, removing the need to manually export CSV files:
+Instruments, middleware scripts and sync jobs can send results straight into Data Vault, with no manual upload:
 
 ```
 POST /api/ingest
-Content-Type: application/json
-Authorization: Bearer <api-key>
+Authorization: Bearer dvk_…
 ```
+
+**API keys** are created in the app (key icon in the dashboard toolbar → *Instrument API keys*). Each key belongs to the user who created it and can optionally:
+- share every sample it imports with one of that user's labs, and
+- apply one of that user's protocols (QC preset, application, protocol name).
+
+The key decides the owner, lab and protocol; the request body cannot override them. Lab membership and protocol ownership are re-checked on every request. Only a SHA-256 hash of the key is stored (`ingestKeys/{hash}`), so the plaintext is shown once at creation. Revoking a key deletes it and takes effect immediately. Each key also records the creator's time zone, which is used to read instrument timestamps that carry no zone.
+
+**Send instrument export files** (same parser as the upload screen; `.csv`, `.txt`, `.tsv`, `.xlsx`, `.xls`; up to 10 files per request):
+
+```bash
+curl -X POST https://<your-site>/api/ingest \
+  -H "Authorization: Bearer dvk_…" \
+  -F "file=@DS-11_export.csv"
+```
+
+**Or send structured JSON** (up to 480 samples per request):
 
 ```json
 {
-  "userId": "lab-service-account-uid",
   "samples": [
     {
       "sampleName": "Sample_001",
       "sampleType": "spectro",
-      "application": "DNA",
+      "application": "dsDNA",
       "concentration": 142.5,
+      "unit": "ng/µL",
       "ratios": { "260/280": 1.88, "260/230": 2.14 },
       "measuredAt": "2025-06-19T14:32:00Z",
-      "data": {
-        "wavelengths": [220, 222, 224, "..."],
-        "absorbance":  [0.42, 0.40, 0.39, "..."]
-      },
-      "metadata": { "unit": "ng/µL", "instrument": "DS-11 #4421" }
+      "data": { "wavelengths": [230, 260, 280], "absorbance": [0.81, 2.85, 1.52] },
+      "metadata": { "operator": "AJ", "instrument": "DS-11 #4" }
     }
   ]
 }
 ```
 
-The endpoint validates the payload, writes to Firestore, and returns sample IDs. Any instrument with network access and a middleware script (Python, Node, or instrument-native scripting) can post results without user interaction.
+Only `sampleName` is required. `sampleType` is inferred if omitted. Cell counts use `"cellCountData": { "totalCells", "liveCells", "deadCells", "viability" }`. `metadata` values must be strings, numbers, booleans or null. Full rules: `src/lib/ingestJson.ts`.
 
-**Real-world relevance:** Bridges the gap between standalone bench instruments and a centralised data platform without requiring full LIMS integration. Labs running automated pipelines can push results from liquid handlers, plate readers, or sequencers directly.
+**Response.** One result per file (or one for the JSON body):
 
-> **Implementation note:** The `/api/ingest` endpoint is described here as an integration pattern. Adding it requires creating the route at `src/app/api/ingest/route.ts` with Bearer token verification middleware. The architecture is already in place — it uses the same Firestore write path as the upload parser.
+```json
+{ "imported": 2, "results": [ { "source": "DS-11_export.csv", "status": "imported", "sampleIds": ["…", "…"], "skippedRows": 1 } ] }
+```
+
+| HTTP | Meaning |
+|---|---|
+| 201 | At least one file or body imported |
+| 200 | Nothing new: everything was already imported (`status: "duplicate"`, with the original `sampleIds`) |
+| 422 | Nothing importable (`status: "rejected"`, with `errors`) |
+| 400 / 411 / 413 / 415 | Malformed request, missing Content-Length, too large (4.5 MB), or wrong content type |
+| 401 | Missing, malformed, unknown or revoked key |
+| 503 | Server credentials for ingest are not configured |
+
+**Safe to retry.** Each file is written atomically together with an `ingestLog` entry keyed by owner and content hash, so sending the same file twice never creates duplicate samples. Imported samples carry `importSource: { via: "api", keyId, keyName, fileName }`.
+
+**Server configuration.** The route writes with the Firebase Admin SDK. Set these environment variables (in Netlify for production, `.env.local` for development), using a service account from Firebase console → Project settings → Service accounts:
+
+| Variable | Value |
+|---|---|
+| `FIREBASE_ADMIN_CLIENT_EMAIL` | Service account email |
+| `FIREBASE_ADMIN_PRIVATE_KEY` | Its PEM private key (literal `\n` sequences are accepted) |
+| `FIREBASE_ADMIN_PROJECT_ID` | Optional; defaults to `NEXT_PUBLIC_FIREBASE_PROJECT_ID` |
+
+They are separate variables rather than one JSON blob because Netlify functions share a 4 KB environment-variable limit.
+
+**Real-world relevance:** Bridges the gap between standalone bench instruments and a centralised data platform without requiring full LIMS integration. It is also the entry point for cloud-folder sync (e.g. Google Drive) and email-in imports.
 
 ---
 
@@ -216,7 +253,7 @@ A one-click demo data seed loads 45 realistic sample records across three protoc
 │   Next.js API Routes (Edge / Serverless Functions)                  │
 │                                                                     │
 │   POST /api/batch-summary  ──────────────────────────────────────┐  │
-│   POST /api/ingest (integration pattern)                         │  │
+│   POST /api/ingest (instrument API keys → Firebase Admin SDK)    │  │
 │                                                                  │  │
 └──────────────────────────────────────────────────────────────────┼──┘
                                                                    │
@@ -292,7 +329,7 @@ Environment variables (`ANTHROPIC_API_KEY`, Firebase config) are set in the Netl
 
 - The Anthropic API key lives exclusively in Netlify environment variables. It is never bundled into client JavaScript.
 - The `/api/batch-summary` route accepts only POST requests and validates the body shape before forwarding to Anthropic.
-- The planned `/api/ingest` endpoint uses Bearer token authentication against a service-account UID stored in environment variables.
+- `/api/ingest` authenticates with per-user API keys. Only SHA-256 hashes are stored, owners can revoke keys at any time, and the key (not the request) decides the owner, lab and protocol. The Admin SDK credentials it needs live only in server environment variables.
 
 ### Data Isolation
 
