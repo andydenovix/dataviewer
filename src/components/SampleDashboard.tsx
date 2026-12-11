@@ -15,8 +15,9 @@ import { useDashboardModals } from '@/hooks/useDashboardModals';
 import { SpectralPlot } from './SpectralPlot';
 import { FileUpload } from './FileUpload';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Search, ChevronDown, ChevronRight, Edit2, AlertCircle, ArrowUpDown, ArrowUp, ArrowDown, Trash2, AlertTriangle, Layers, X, Beaker, Printer, Folder, Share2, Users, Smartphone, Settings, ShieldCheck, AlignJustify, Download, RotateCcw, Clock, ChevronsDown, TrendingUp, Activity, FlaskConical, FileText, Scan, PlayCircle } from 'lucide-react';
+import { Search, ChevronDown, ChevronRight, Edit2, AlertCircle, ArrowUpDown, ArrowUp, ArrowDown, Trash2, AlertTriangle, Layers, X, Beaker, Printer, Folder, Share2, Users, Smartphone, Settings, ShieldCheck, AlignJustify, Download, RotateCcw, Clock, ChevronsDown, TrendingUp, Activity, FlaskConical, FileText, Scan, PlayCircle, KeyRound } from 'lucide-react';
 import { AdminPanel } from './AdminPanel';
+import { IngestKeysPanel } from './IngestKeysPanel';
 import { usePersonalQCProfile } from '@/hooks/usePersonalQCProfile';
 import { evaluateSampleQC } from '@/lib/qcService';
 import { QCViolation } from '../types';
@@ -794,6 +795,13 @@ export const SampleDashboard: React.FC = () => {
                         <Settings className="h-4 w-4" />
                         {activeQCProfile && <ShieldCheck className="h-3.5 w-3.5" />}
                       </button>
+                      <button
+                        onClick={modals.openIngestKeys}
+                        className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-400 transition-colors"
+                        title="Instrument API keys"
+                      >
+                        <KeyRound className="h-4 w-4" />
+                      </button>
                     </div>
 
                     {selectedSampleIds.length > 0 && (
@@ -1186,6 +1194,10 @@ export const SampleDashboard: React.FC = () => {
           samples={samples}
           onClose={modals.closeAll}
         />
+      )}
+
+      {modals.activeModal === 'ingestKeys' && user && (
+        <IngestKeysPanel userId={user.uid} labs={userLabs} protocols={protocols} onClose={modals.closeAll} />
       )}
 
       {modals.activeModal === 'trend' && (
