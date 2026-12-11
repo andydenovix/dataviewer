@@ -196,6 +196,47 @@ They are separate variables rather than one JSON blob because Netlify functions 
 
 ---
 
+### 13a. Google Drive Folder Sync
+
+Instrument exports saved to a Google Drive folder are imported automatically every 5 minutes.
+
+**Getting instrument data into Drive.** DS-Series (Linux OS) and CellDrop instruments export over SMB to a network folder ([TN 250](https://www.denovix.com/tn-250-connecting-to-network-folders-linux-os/)); they cannot write to Google Drive directly. A lab computer on the same network shares an ordinary folder with the instrument, and Google Drive for desktop syncs that folder to Drive (*Preferences → My Computer → Add folder → Sync with Google Drive*). The app's *Google Drive folders* panel (folder-sync icon in the dashboard toolbar) has a step-by-step guide for Windows and Mac (`src/components/DriveSetupGuide.tsx`).
+
+**Connecting a folder.**
+1. The user shares the folder with the Data Vault service account (Viewer is enough; Data Vault never changes files).
+2. They paste the folder link. Data Vault shows a verification code.
+3. They create a file named with that code in the folder, then press *Connect*.
+
+The code is needed because every user shares folders with the same service account, so seeing a folder proves nothing about who connected it. Adding a file proves the user controls the folder, and the code is an HMAC of user and folder, so it can't be reused. Each folder can be connected by one account (`driveSources/{folderId}`), with an optional lab and protocol (re-checked on every sync, like API keys).
+
+**How sync works** (`src/lib/server/driveSync.ts`):
+- Each run lists the folder and compares each file's content fingerprint (md5) with the last version imported. Drive's modified time is *not* used as a cursor, because Drive for desktop can keep a file's original local time, so a late upload could look older than the last sync.
+- Only rows not already imported from a file are written, so instruments that keep appending to one export file work.
+- Samples and bookkeeping are written in one batch, and a per-folder lease prevents overlapping runs, so retries, timeouts and concurrent runs never lose or duplicate rows.
+- Unparseable files are listed in the panel and not retried until they change; a folder that is no longer shared shows a "re-share" message.
+- Only files directly in the folder are imported: `.csv`, `.txt`, `.tsv`, `.xlsx` or `.xls`, up to 4.5 MB. Google Docs/Sheets and the verification file are skipped.
+
+**Routes.**
+
+| Route | Who | Purpose |
+|---|---|---|
+| `GET /api/drive/config` | Signed-in user | Whether sync is configured, and the service-account email to share with |
+| `POST /api/drive/sources` | Signed-in user | `prepare` (check access, get code) and `connect` (verify code, create, first sync) |
+| `POST /api/drive/sync` | Scheduler secret, or signed-in owner | Sync folders due for a sync, or one folder ("Sync now") |
+
+**Server configuration**, in addition to the Firebase Admin variables:
+
+| Variable | Value |
+|---|---|
+| `DRIVE_SYNC_SECRET` | Random string, at least 32 characters (`openssl rand -hex 32`). Authenticates the scheduler and signs verification codes; changing it invalidates codes not yet used. |
+| `GOOGLE_DRIVE_CLIENT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY` | Optional separate service account for Drive. Defaults to the Firebase Admin service account. |
+
+The **Google Drive API** must be enabled on the service account's Google Cloud project. The schedule is `netlify/functions/drive-sync.mts`, which POSTs to `/api/drive/sync` every 5 minutes; any other scheduler can make the same call.
+
+**Local testing.** Set `DRIVE_EMULATOR_URL` to a fake Drive server (development builds only) alongside the Firestore and Auth emulators.
+
+---
+
 ### 14. Demo Mode
 A one-click demo data seed loads 45 realistic sample records across three protocols, spanning 60 days of history. Demo data exercises every analytical feature: passing and failing QC samples, control charts with Westgard violations, spectral anomalies, paired fluorometry with passing and failing method deltas, and declining cell viability batches. All demo records are tagged and can be removed with a single click.
 
@@ -254,6 +295,7 @@ A one-click demo data seed loads 45 realistic sample records across three protoc
 │                                                                     │
 │   POST /api/batch-summary  ──────────────────────────────────────┐  │
 │   POST /api/ingest (instrument API keys → Firebase Admin SDK)    │  │
+│   /api/drive/* (Google Drive folder sync, every 5 min)           │  │
 │                                                                  │  │
 └──────────────────────────────────────────────────────────────────┼──┘
                                                                    │

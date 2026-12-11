@@ -73,6 +73,14 @@ service cloud.firestore {
         && (request.resource.data.get('labId', null) == null || isLabMember(request.resource.data.labId));
     }
 
+    // Google Drive folders synced into Data Vault. Created and updated only by
+    // the server, after the user proves they control the folder. Owners can
+    // see their folders and disconnect them (delete). Sync bookkeeping in the
+    // seen/ and files/ subcollections is server-only (no rules).
+    match /driveSources/{folderId} {
+      allow read, delete: if request.auth != null && resource.data.get('userId', '') == request.auth.uid;
+    }
+
     // ingestLog (import de-duplication) has no rule on purpose: only the
     // server's Admin SDK reads and writes it.
 

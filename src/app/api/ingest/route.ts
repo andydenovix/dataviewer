@@ -11,19 +11,19 @@
 // Each file (or the JSON body) is imported atomically and only once: identical
 // content sent again with the same key owner returns status "duplicate".
 
-import { createHash } from 'node:crypto';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { getAdminDb, AdminNotConfiguredError } from '@/lib/firebaseAdmin';
 import { hashIngestKey, isWellFormedIngestKey } from '@/lib/ingestKeys';
 import { parseExportContents, isSupportedExport } from '@/lib/parsers';
 import { buildSampleFromRow, isValidRow, isValidTimeZone, type NewSample } from '@/lib/sampleBuilder';
 import { validateJsonSample, buildSampleFromJson, type JsonSampleInput } from '@/lib/ingestJson';
-import type { IngestKey, ImportSource, Protocol } from '@/types';
+import { resolveSharing, writeSamples, sha256, MAX_SAMPLES_PER_BATCH, type IngestTarget } from '@/lib/server/ingestCore';
+import type { IngestKey } from '@/types';
 
 export const runtime = 'nodejs';
 
 const MAX_BODY_BYTES = 4.5 * 1024 * 1024; // under Netlify's 6 MB function payload limit
-const MAX_SAMPLES_PER_UNIT = 480;          // one Firestore batch (500 writes) incl. the log entry
+const MAX_SAMPLES_PER_UNIT = MAX_SAMPLES_PER_BATCH;
 const MAX_FILES = 10;
 
 type UnitStatus = 'imported' | 'duplicate' | 'rejected';
@@ -38,10 +38,7 @@ interface UnitResult {
 interface KeyContext {
   keyId: string;
   key: IngestKey;
-  protocol: Pick<Protocol, 'id' | 'name' | 'application'> | null;
-  shareWithLabId: string | null;
-  /** Zone for instrument timestamps that carry none; UTC if the key has none. */
-  timeZone: string;
+  target: IngestTarget;
 }
 
 const json = (body: unknown, status: number) => Response.json(body, { status });
@@ -58,35 +55,25 @@ async function resolveKey(db: Firestore, req: Request): Promise<KeyContext | nul
   if (!snap.exists) return null;
   const key = snap.data() as IngestKey;
 
-  // Re-check protocol ownership and lab membership on every request: the key's
-  // owner may have deleted the protocol or left the lab since creating it.
-  let protocol: KeyContext['protocol'] = null;
-  if (key.protocolId) {
-    const p = await db.collection('protocols').doc(key.protocolId).get();
-    if (p.exists && p.get('userId') === key.userId) {
-      protocol = { id: p.id, name: p.get('name'), application: p.get('application') };
-    }
-  }
+  // Re-checked on every request: the key's owner may have deleted the
+  // protocol or left the lab since creating it.
+  const { protocol, shareWithLabId } = await resolveSharing(db, key.userId, key.labId, key.protocolId);
 
-  let shareWithLabId: string | null = null;
-  if (key.labId) {
-    const lab = await db.collection('labs').doc(key.labId).get();
-    const members: unknown = lab.exists ? lab.get('members') : [];
-    if (Array.isArray(members) && members.includes(key.userId)) shareWithLabId = key.labId;
-  }
-
-  const timeZone = isValidTimeZone(key.timeZone) ? key.timeZone : 'UTC';
-
-  return { keyId, key, protocol, shareWithLabId, timeZone };
+  return {
+    keyId,
+    key,
+    target: {
+      userId: key.userId,
+      importSource: { via: 'api', keyId, keyName: key.name },
+      protocol,
+      shareWithLabId,
+      timeZone: isValidTimeZone(key.timeZone) ? key.timeZone : 'UTC',
+    },
+  };
 }
 
 // ─── Writing ───────────────────────────────────────────────────────────────────
 
-/**
- * Writes one unit (a file or a JSON body) atomically, together with an
- * ingestLog entry keyed by owner + content hash. If that entry already exists
- * the whole batch fails and the earlier import is reported as a duplicate.
- */
 async function writeUnit(
   db: Firestore,
   ctx: KeyContext,
@@ -95,41 +82,14 @@ async function writeUnit(
   samples: NewSample[],
   skippedRows: number,
 ): Promise<UnitResult> {
-  const logRef = db.collection('ingestLog').doc(createHash('sha256').update(`${ctx.key.userId}:${contentHash}`).digest('hex'));
-  const importSource: ImportSource = { via: 'api', keyId: ctx.keyId, keyName: ctx.key.name, fileName: source };
-
-  const batch = db.batch();
-  const sampleIds: string[] = [];
-  for (const sample of samples) {
-    const ref = db.collection('samples').doc();
-    sampleIds.push(ref.id);
-    batch.set(ref, {
-      ...sample,
-      ...(ctx.shareWithLabId ? { sharedWithLabId: ctx.shareWithLabId } : {}),
-      importSource,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-  }
-  batch.create(logRef, {
-    userId: ctx.key.userId,
-    keyId: ctx.keyId,
-    source,
-    contentHash,
-    sampleIds,
-    createdAt: FieldValue.serverTimestamp(),
-  });
-
-  try {
-    await batch.commit();
-    return { source, status: 'imported', sampleIds, skippedRows };
-  } catch (err: any) {
-    // gRPC 6 = ALREADY_EXISTS: this exact content was imported before.
-    if (err?.code === 6) {
-      const prior = await logRef.get();
-      return { source, status: 'duplicate', sampleIds: prior.get('sampleIds') ?? [] };
-    }
-    throw err;
-  }
+  const target: IngestTarget = {
+    ...ctx.target,
+    importSource: { via: 'api', keyId: ctx.keyId, keyName: ctx.key.name, fileName: source },
+  };
+  const outcome = await writeSamples(db, target, contentHash, samples);
+  return outcome.status === 'imported'
+    ? { source, status: 'imported', sampleIds: outcome.sampleIds, skippedRows }
+    : { source, status: 'duplicate', sampleIds: outcome.sampleIds };
 }
 
 // ─── Body handlers ─────────────────────────────────────────────────────────────
@@ -154,7 +114,7 @@ async function handleFiles(db: Firestore, ctx: KeyContext, req: Request): Promis
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
 
-    let rows: any[];
+    let rows: ReturnType<typeof parseExportContents>;
     try {
       rows = parseExportContents(name, bytes);
     } catch {
@@ -176,11 +136,11 @@ async function handleFiles(db: Firestore, ctx: KeyContext, req: Request): Promis
       userId: ctx.key.userId,
       fileName: name,
       fallbackMeasuredAt: now,
-      protocol: ctx.protocol,
-      timeZone: ctx.timeZone,
+      protocol: ctx.target.protocol,
+      timeZone: ctx.target.timeZone,
     }).sample);
 
-    const contentHash = createHash('sha256').update(bytes).digest('hex');
+    const contentHash = sha256(bytes);
     try {
       results.push(await writeUnit(db, ctx, name, contentHash, samples, rows.length - validRows.length));
     } catch (err) {
@@ -202,7 +162,7 @@ async function handleJson(db: Firestore, ctx: KeyContext, req: Request): Promise
   } catch {
     return json({ error: 'Body is not valid JSON' }, 400);
   }
-  const samples = (body as any)?.samples;
+  const samples = (body as { samples?: unknown } | null)?.samples;
   if (!Array.isArray(samples) || samples.length === 0) return json({ error: 'Body must be { "samples": [ ... ] } with at least one sample' }, 400);
   if (samples.length > MAX_SAMPLES_PER_UNIT) return json({ error: `At most ${MAX_SAMPLES_PER_UNIT} samples per request` }, 413);
 
@@ -210,8 +170,8 @@ async function handleJson(db: Firestore, ctx: KeyContext, req: Request): Promise
   if (errors.length) return [{ source: 'json', status: 'rejected', errors: errors.slice(0, 50) }];
 
   const now = new Date();
-  const built = (samples as JsonSampleInput[]).map(s => buildSampleFromJson(s, { userId: ctx.key.userId, protocol: ctx.protocol, now, timeZone: ctx.timeZone }));
-  const contentHash = createHash('sha256').update(JSON.stringify(samples)).digest('hex');
+  const built = (samples as JsonSampleInput[]).map(s => buildSampleFromJson(s, { userId: ctx.key.userId, protocol: ctx.target.protocol, now, timeZone: ctx.target.timeZone }));
+  const contentHash = sha256(JSON.stringify(samples));
   return [await writeUnit(db, ctx, 'json', contentHash, built, 0)];
 }
 
