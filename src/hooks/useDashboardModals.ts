@@ -19,7 +19,8 @@ export type ActiveModal =
   | 'protocol'
   | 'batchReport'
   | 'spectralFingerprint'
-  | 'ingestKeys';
+  | 'ingestKeys'
+  | 'driveSources';
 
 export interface DashboardModals {
   activeModal: ActiveModal;
@@ -41,6 +42,7 @@ export interface DashboardModals {
   openBatchReport: () => void;
   openSpectralFingerprint: () => void;
   openIngestKeys: () => void;
+  openDriveSources: () => void;
 
   closeAll: () => void;
 }
@@ -78,6 +80,7 @@ export function useDashboardModals(): DashboardModals {
     openBatchReport: () => setActiveModal('batchReport'),
     openSpectralFingerprint: () => setActiveModal('spectralFingerprint'),
     openIngestKeys: () => setActiveModal('ingestKeys'),
+    openDriveSources: () => setActiveModal('driveSources'),
 
     closeAll,
   };

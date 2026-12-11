@@ -126,11 +126,36 @@ export interface IngestKey {
 }
 
 /** Recorded on samples that arrived automatically rather than via the upload UI. */
-export interface ImportSource {
-  via: 'api';
-  keyId: string;
-  keyName: string;
-  fileName?: string;
+export type ImportSource =
+  | { via: 'api'; keyId: string; keyName: string; fileName?: string }
+  | { via: 'google-drive'; driveSourceId: string; folderName: string; fileId: string; fileName: string };
+
+/**
+ * A Google Drive folder synced into Data Vault. Document ID is the Drive
+ * folder ID, so each folder can be connected by one user only. Created and
+ * updated only by the server (after proving the user controls the folder).
+ */
+export interface DriveSource {
+  id?: string;
+  userId: string;
+  folderId: string;
+  folderName: string;
+  labId?: string | null;
+  protocolId?: string | null;
+  timeZone?: string | null;
+  createdAt?: FirestoreTimestamp;
+  lastSyncAt?: FirestoreTimestamp | null;
+  lastSuccessAt?: FirestoreTimestamp | null;
+  /** Human-readable problem from the last sync, or null when it succeeded. */
+  lastError?: string | null;
+  /** Files the last sync could not import (they are not retried until they change). */
+  lastFileErrors?: { fileName: string; error: string }[];
+  lastImportedCount?: number;
+  totalImported?: number;
+  /** Most recent new or changed file seen, whether or not it held samples. */
+  lastFileReceived?: { fileName: string; at: FirestoreTimestamp } | null;
+  /** While set in the future, another sync run owns this source. */
+  leaseUntil?: FirestoreTimestamp | null;
 }
 
 export interface LabSample {
