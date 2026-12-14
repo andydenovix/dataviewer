@@ -91,20 +91,6 @@
           "order": "DESCENDING"
         }
       ]
-    },
-    {
-      "collectionGroup": "collection",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "sharedWithLabId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "measuredAt",
-          "order": "DESCENDING"
-        }
-      ]
     }
   ],
   "fieldOverrides": []
