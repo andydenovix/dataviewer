@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { collection, getCountFromServer, query, where, type QueryConstraint } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { DataScope } from '@/lib/ScopeContext';
-import type { Hub } from '@/lib/HubContext';
+import { HUB_SAMPLE_TYPES, type Hub } from '@/lib/HubContext';
 
 export type HubCounts = Record<Hub, number>;
 
@@ -19,7 +19,7 @@ async function countHubs(...constraints: QueryConstraint[]): Promise<HubCounts> 
   const col = collection(db, 'samples');
   const [total, cell] = await Promise.all([
     getCountFromServer(query(col, ...constraints)),
-    getCountFromServer(query(col, ...constraints, where('sampleType', '==', 'cell-count'))),
+    getCountFromServer(query(col, ...constraints, where('sampleType', 'in', HUB_SAMPLE_TYPES.cell))),
   ]);
   const c = cell.data().count;
   return { cell: c, quant: total.data().count - c };

@@ -10,7 +10,7 @@ import { collection, query, onSnapshot, orderBy, where, limit, type Query, type 
 import { db } from '@/lib/firebase';
 import { LabSample } from '@/types';
 import type { DataScope } from '@/lib/ScopeContext';
-import type { Hub } from '@/lib/HubContext';
+import { HUB_SAMPLE_TYPES, type Hub } from '@/lib/HubContext';
 import { toDate } from '@/lib/dashboardStats';
 
 export const PAGE_SIZE = 100;
@@ -36,11 +36,6 @@ interface UseSamplesOptions {
   hub?: Hub;
 }
 
-// Every sampleType belongs to exactly one hub (see hubOfSample).
-const HUB_TYPES: Record<Hub, string[]> = {
-  cell: ['cell-count'],
-  quant: ['spectro', 'fluor', 'image'],
-};
 
 interface UseSamplesResult {
   samples: LabSample[];
@@ -158,7 +153,7 @@ export function useSamples(
       const q: Query<DocumentData> = query(
         col,
         where(spec.field, '==', spec.value),
-        ...(hub ? [HUB_TYPES[hub].length === 1 ? where('sampleType', '==', HUB_TYPES[hub][0]) : where('sampleType', 'in', HUB_TYPES[hub])] : []),
+        ...(hub ? [where('sampleType', 'in', HUB_SAMPLE_TYPES[hub])] : []),
         orderBy(order, 'desc'),
         limit(currentLimit),
       );

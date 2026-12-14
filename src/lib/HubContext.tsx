@@ -19,8 +19,18 @@ export const HUB_PATH: Record<Hub, string> = {
   cell: '/cell-counting',
 };
 
+/**
+ * Which sample types each hub holds. The one place that decides it: queries,
+ * filters and the dashboard all use this. Images belong to cell counting
+ * (CellDrop); 'image' samples are a legacy type kept with them.
+ */
+export const HUB_SAMPLE_TYPES: Record<Hub, LabSample['sampleType'][]> = {
+  cell: ['cell-count', 'image'],
+  quant: ['spectro', 'fluor'],
+};
+
 export const hubOfSample = (s: Pick<LabSample, 'sampleType'>): Hub =>
-  s.sampleType === 'cell-count' ? 'cell' : 'quant';
+  HUB_SAMPLE_TYPES.cell.includes(s.sampleType) ? 'cell' : 'quant';
 
 /** The hub whose page is showing, or null elsewhere (e.g. the dashboard). */
 export function useHubFromPath(): Hub | null {

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { LabSample } from '@/types';
+import { hubOfSample } from '@/lib/HubContext';
 import { convertFirestoreTimestampToDate } from '@/lib/utils';
 import { createProject, deleteProject, Project } from '@/lib/projectService';
 
@@ -75,18 +76,8 @@ export function useDashboardFilters({
 
   const filteredSamples = useMemo(() => {
     const hubSamples = samples.filter(s => {
-      const app = (s.application || '').toUpperCase();
-      const meta = s.metadata || {};
-      const metaKeys = Object.keys(meta).map(k => k.toUpperCase());
-      const metaValues = Object.values(meta).map(v => String(v).toUpperCase());
-      const isCellCount =
-        s.sampleType === 'cell-count' ||
-        app.includes('CELL') ||
-        app.includes('AOPI') ||
-        app.includes('COUNT') ||
-        metaKeys.some(k => k.includes('VIABILITY') || k.includes('CELLS/ML') || k.includes('DIAMETER')) ||
-        metaValues.some(v => v.includes('AOPI') || v.includes('CELLDROP'));
-      return activeHub === 'cell' ? isCellCount : !isCellCount;
+      // By sample type only, the same rule the hub queries use.
+      return hubOfSample(s) === activeHub;
     });
 
     return hubSamples.filter(sample => {

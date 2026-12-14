@@ -39,7 +39,7 @@ import { useReferenceSpectra } from '@/hooks/useReferenceSpectra';
 import { SpectralFingerprintPanel } from './SpectralFingerprintPanel';
 import { Sheet } from './ui/Sheet';
 import { seedDemoData, clearDemoData } from '@/lib/demoData';
-import { HUB_LABEL, type Hub } from '@/lib/HubContext';
+import { HUB_LABEL, hubOfSample, type Hub } from '@/lib/HubContext';
 import { useScope, scopeTitle } from '@/lib/ScopeContext';
 import { ScopeSwitcher } from './ScopeSwitcher';
 import { LabGroupsPanel } from './LabGroupsPanel';
@@ -205,9 +205,7 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
   );
 
   // Hub-scoped views passed to analytical workflow modals
-  const isQuantSample = (s: LabSample) => s.sampleType !== 'cell-count';
-  const isCellSample  = (s: LabSample) => s.sampleType === 'cell-count';
-  const hubFilter = activeHub === 'quant' ? isQuantSample : isCellSample;
+  const hubFilter = (s: LabSample) => hubOfSample(s) === activeHub;
   const hubSamples    = useMemo(() => samples.filter(hubFilter),    [samples, activeHub]);
   const hubRawSamples = useMemo(() => rawSamples.filter(hubFilter), [rawSamples, activeHub]);
 
@@ -305,7 +303,7 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
   // The Type filter is remembered across visits; drop a choice from the other hub.
   useEffect(() => {
     const t = filters.filterType;
-    if (t !== 'all' && (activeHub === 'cell' || t === 'cell-count')) filters.setFilterType('all');
+    if (t !== 'all' && (activeHub === 'cell' || t === 'cell-count' || t === 'image')) filters.setFilterType('all');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeHub, filters.filterType]);
 
@@ -594,7 +592,6 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
                     <option value="all">UV-Vis and fluorescence</option>
                     <option value="spectro">UV-Vis</option>
                     <option value="fluor">Fluorescence</option>
-                    <option value="image">Image</option>
                   </select>
                 </div>
               )}

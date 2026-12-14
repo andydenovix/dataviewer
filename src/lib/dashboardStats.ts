@@ -115,7 +115,7 @@ export function groupImports(samples: LabSample[], myUid: string, maxBatches = 8
       open.set(k, b);
     }
     b.samples.push(s);
-    if (s.sampleType === 'cell-count') b.cell++; else b.quant++;
+    if (s.sampleType === 'cell-count' || s.sampleType === 'image') b.cell++; else b.quant++;
     if (s.userId !== myUid) b.fromOthers = true;
   }
   return batches;
