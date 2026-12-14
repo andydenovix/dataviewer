@@ -130,11 +130,18 @@ function Message({ error, success }: { error?: string | null; success?: string |
   return null;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** "imported 3 samples and attached 15 image or PDF files to samples" */
+const syncCountsText = (s: SyncSummary) =>
+  `imported ${plural(s.imported, 'sample')}` +
+  (s.attached ? ` and attached ${plural(s.attached, 'image or PDF file')} to samples` : '');
+
 const firstSyncText = (folderName: string, s: SyncSummary) =>
   `Connected "${folderName}". ` +
   (s.status === 'failed'
     ? `The first sync hit a problem: ${s.error}`
-    : `First sync imported ${s.imported} sample${s.imported === 1 ? '' : 's'}` +
+    : `First sync ${syncCountsText(s)}` +
       (s.more ? '; the rest will follow over the next few minutes.' : '.'));
 
 function SetupGuide({ provider, serviceAccountEmail, open }: { provider: FolderProviderId; serviceAccountEmail: string | null; open: boolean }) {
@@ -385,7 +392,7 @@ function ConnectedFolders({ user, sources, labs, protocols }: { user: User; sour
       const r = await syncDriveSourceNow(user, s.id!);
       setMessages(m => ({
         ...m,
-        [s.id!]: r.status === 'busy' ? 'A sync is already running.' : `Imported ${r.imported} sample${r.imported === 1 ? '' : 's'}${r.more ? '; more to come' : ''}.`,
+        [s.id!]: r.status === 'busy' ? 'A sync is already running.' : `${syncCountsText(r).replace(/^i/, 'I')}${r.more ? '; more to come' : ''}.`,
       }));
     } catch (e) {
       setMessages(m => ({ ...m, [s.id!]: (e as Error).message }));

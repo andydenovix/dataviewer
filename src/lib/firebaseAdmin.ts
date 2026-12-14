@@ -5,6 +5,7 @@ import { createPrivateKey } from 'node:crypto';
 import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 import { getAuth, Auth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
 
 // Credentials are split across variables rather than one JSON blob:
 // Netlify functions inherit AWS Lambda's 4 KB total env-var limit, and a full
@@ -15,6 +16,7 @@ import { getAuth, Auth } from 'firebase-admin/auth';
 //                                  line breaks turned into spaces, CRLF, or the whole
 //                                  service-account JSON file pasted in.
 //   FIREBASE_ADMIN_PROJECT_ID    – optional; defaults to NEXT_PUBLIC_FIREBASE_PROJECT_ID
+//   FIREBASE_ADMIN_STORAGE_BUCKET – optional; defaults to NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 
 const clean = (val: string | undefined) => val?.replace(/^['"]|['"]$/g, '').trim() || undefined;
 
@@ -100,6 +102,13 @@ export function getAdminDb(): Firestore {
 
 export function getAdminAuth(): Auth {
   return getAuth(getAdminApp());
+}
+
+/** The app's Cloud Storage bucket (the one the browser uploads sample images to). */
+export function getAdminBucket() {
+  const name = clean(process.env.FIREBASE_ADMIN_STORAGE_BUCKET) ?? clean(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
+  if (!name) throw new AdminNotConfiguredError(['storageBucket']);
+  return getStorage(getAdminApp()).bucket(name);
 }
 
 /**

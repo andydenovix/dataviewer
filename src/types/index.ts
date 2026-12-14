@@ -162,6 +162,8 @@ export interface DriveSource {
   /** Files the last sync could not import (they are not retried until they change). */
   lastFileErrors?: { fileName: string; error: string }[];
   lastImportedCount?: number;
+  /** Images and PDF reports the last sync attached to samples. */
+  lastAttachedCount?: number;
   totalImported?: number;
   /** Most recent new or changed file seen, whether or not it held samples. */
   lastFileReceived?: { fileName: string; at: FirestoreTimestamp } | null;

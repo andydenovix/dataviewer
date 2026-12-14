@@ -37,7 +37,7 @@ export interface PreparedFolder { folderId: string; folderName: string; verifica
 export const prepareDriveFolder = (user: User, folder: string) =>
   callApi<PreparedFolder>(user, '/api/drive/sources', { method: 'POST', body: { action: 'prepare', folder } });
 
-export interface SyncSummary { status: string; imported: number; filesProcessed: number; more: boolean; error?: string }
+export interface SyncSummary { status: string; imported: number; attached?: number; filesProcessed: number; more: boolean; error?: string }
 export const connectDriveFolder = (
   user: User,
   opts: { folder: string; labId?: string; protocolId?: string },

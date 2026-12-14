@@ -12,8 +12,12 @@
 // file. (Microsoft's delta API is also unavailable below the root of work
 // and school drives.)
 //
+// Per-sample images and PDF reports in the folder are attached to the samples
+// those reports created (see sampleFileSync.ts), after the reports themselves.
+//
 // Bookkeeping, all server-only:
 //   driveSources/{id}/seen/{uid}_{shard}   { f: { fileId: fingerprint } }  which file versions are done
+//                                          { p: { fileId: millis } }       sample files waiting for their sample
 //   driveSources/{id}/files/{uid}_{fileId} { rowHashes: [...] }           which rows of a file are imported
 // Bookkeeping is written in the same batch as the samples, so a crash or
 // timeout never loses or duplicates rows; the next run carries on.
@@ -25,12 +29,15 @@ import { MAX_SAMPLES_PER_BATCH, resolveSharing, sha256, writeSamples, type Inges
 import { FolderAccessError, type FolderProvider, type RemoteFile } from './folderProvider';
 import { VERIFY_PREFIX, googleFolderProvider } from './googleDrive';
 import { microsoftFolderProvider } from './microsoftGraph';
+import { asSampleFile, attachSampleFile, sampleMatcher } from './sampleFileSync';
 import type { DriveSource, FolderProviderId } from '@/types';
 
 const MAX_FILE_BYTES = 4.5 * 1024 * 1024;
 const LEASE_MS = 90_000;
 const SEEN_SHARDS = 16;
 const MAX_FILE_ERRORS = 10;
+// Images are several MB each: start one only with this much of the budget left.
+const SAMPLE_FILE_TIME_MS = 3_000;
 
 // ─── Providers ─────────────────────────────────────────────────────────────────
 
@@ -50,8 +57,8 @@ const shardOf = (fileId: string) => {
   return h % SEEN_SHARDS;
 };
 
-const isImportable = (f: RemoteFile) =>
-  !f.name.toLowerCase().startsWith(VERIFY_PREFIX) && isSupportedExport(f.name);
+const isVerificationFile = (f: RemoteFile) => f.name.toLowerCase().startsWith(VERIFY_PREFIX);
+const isImportable = (f: RemoteFile) => !isVerificationFile(f) && isSupportedExport(f.name);
 
 /** Stable per-row keys; repeated identical rows get distinct keys by occurrence. */
 function rowKeys(rows: { rawRow?: unknown }[]): string[] {
@@ -157,6 +164,8 @@ export interface SyncResult {
   sourceId: string;
   status: 'synced' | 'busy' | 'missing' | 'failed';
   imported: number;
+  /** Images and PDF reports attached to samples. */
+  attached: number;
   filesProcessed: number;
   /** More files are waiting; they will be picked up by the next run. */
   more: boolean;
@@ -179,10 +188,11 @@ export async function syncSource(db: Firestore, sourceId: string, deadline: numb
   const ref = db.collection('driveSources').doc(sourceId);
   const source = await acquireLease(db, ref);
   if (source === 'busy' || source === 'missing') {
-    return { sourceId, status: source, imported: 0, filesProcessed: 0, more: false };
+    return { sourceId, status: source, imported: 0, attached: 0, filesProcessed: 0, more: false };
   }
 
   let imported = 0;
+  let attached = 0;
   let filesProcessed = 0;
   let more = false;
   const fileErrors: { fileName: string; error: string }[] = [];
@@ -200,11 +210,17 @@ export async function syncSource(db: Firestore, sourceId: string, deadline: numb
     };
 
     const provider = await providerFor(db, source);
-    const files = (await provider.listFiles()).filter(isImportable);
+    const listed = await provider.listFiles();
+    const files = listed.filter(isImportable);
+    const sampleFiles = listed.filter(f => !isVerificationFile(f)).map(asSampleFile).filter(f => f !== null);
 
     const shardRefs = Array.from({ length: SEEN_SHARDS }, (_, i) => ref.collection('seen').doc(`${source.userId}_${i}`));
     const seen: Record<string, string> = {};
-    for (const snap of await db.getAll(...shardRefs)) Object.assign(seen, snap.get('f') ?? {});
+    const waiting: Record<string, number> = {};
+    for (const snap of await db.getAll(...shardRefs)) {
+      Object.assign(seen, snap.get('f') ?? {});
+      Object.assign(waiting, snap.get('p') ?? {});
+    }
 
     const todo = files
       .filter(f => seen[f.id] !== f.fingerprint)
@@ -226,17 +242,43 @@ export async function syncSource(db: Firestore, sourceId: string, deadline: numb
       lastFile = file;
     }
 
+    // Then images and PDF reports, now that this run's samples exist.
+    if (!more) {
+      const findSamples = sampleMatcher(db, source.userId);
+      const pendingSampleFiles = sampleFiles
+        .filter(f => seen[f.file.id] !== f.file.fingerprint)
+        .sort((a, b) => a.file.modifiedTime.localeCompare(b.file.modifiedTime));
+      for (const sf of pendingSampleFiles) {
+        if (Date.now() > deadline - SAMPLE_FILE_TIME_MS) { more = true; break; }
+        const seenRef = ref.collection('seen').doc(`${source.userId}_${shardOf(sf.file.id)}`);
+        try {
+          const outcome = await attachSampleFile(db, seenRef, provider, sf, findSamples, waiting[sf.file.id]);
+          attached += outcome.attached;
+          if (outcome.error) fileErrors.push({ fileName: sf.file.name, error: outcome.error });
+          if (outcome.handled) {
+            filesProcessed++;
+            lastFile = sf.file;
+          }
+        } catch (err) {
+          if (err instanceof FolderAccessError) throw err;
+          console.error(`Folder sync: ${sf.file.name} in ${sourceId} failed:`, err);
+          fileErrors.push({ fileName: sf.file.name, error: 'Temporary error; will retry' });
+        }
+      }
+    }
+
     await ref.update({
       lastSyncAt: FieldValue.serverTimestamp(),
       lastSuccessAt: FieldValue.serverTimestamp(),
       lastError: null,
       lastFileErrors: fileErrors.slice(0, MAX_FILE_ERRORS),
       lastImportedCount: imported,
+      lastAttachedCount: attached,
       totalImported: FieldValue.increment(imported),
       ...(lastFile ? { lastFileReceived: { fileName: lastFile.name, at: FieldValue.serverTimestamp() } } : {}),
       leaseUntil: null,
     });
-    return { sourceId, status: 'synced', imported, filesProcessed, more };
+    return { sourceId, status: 'synced', imported, attached, filesProcessed, more };
   } catch (err) {
     const message = err instanceof FolderAccessError ? err.message : errorMessage(err);
     console.error(`Folder sync of ${sourceId} failed:`, err);
@@ -248,7 +290,7 @@ export async function syncSource(db: Firestore, sourceId: string, deadline: numb
       totalImported: FieldValue.increment(imported),
       leaseUntil: null,
     }).catch(() => {});
-    return { sourceId, status: 'failed', imported, filesProcessed, more, error: message };
+    return { sourceId, status: 'failed', imported, attached, filesProcessed, more, error: message };
   }
 }
 

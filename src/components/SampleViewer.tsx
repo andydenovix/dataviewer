@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { LabSample } from '../types';
-import { ChevronLeft, ChevronRight, Copy, Check, Upload, Loader2, Info, Microscope, Beaker } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Check, Upload, Loader2, Info, Microscope, Beaker, FileText } from 'lucide-react';
 import { ScreenHeader } from './ui/Sheet';
 import { RatioDisplay } from './RatioDisplay';
 import { BRAND_COLOR } from '@/lib/constants';
@@ -40,8 +40,8 @@ const IMAGE_TYPE_LABELS: Record<ImageType, { label: string; description: string 
 export const SampleViewer: React.FC<SampleViewerProps> = ({ sample, onClose }) => {
   const [activeImageType, setActiveImageType] = useState<ImageType>(() => {
     const imageUrls = sample.images || {};
-    if (imageUrls.bf) return 'bf';
-    return (Object.keys(imageUrls)[0] as ImageType) || 'bf';
+    // images can also hold 'report' (the instrument's PDF), which is not a channel.
+    return (['bf', 'result', 'green', 'red'] as ImageType[]).find(t => imageUrls[t]) ?? 'bf';
   });
   const [copiedMetaKey, setCopiedMetaKey] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -275,6 +275,18 @@ export const SampleViewer: React.FC<SampleViewerProps> = ({ sample, onClose }) =
                   </button>
                 ))}
               </div>
+              {imageUrls.report && (
+                <a
+                  href={imageUrls.report}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="segmented bg-white/95 shadow-md pointer-events-auto px-4 py-1.5 text-sm font-medium flex items-center gap-1.5 hover:text-slate-900"
+                  title="Open the instrument's PDF report for this sample"
+                >
+                  <FileText className="w-4 h-4" aria-hidden="true" />
+                  PDF report
+                </a>
+              )}
             </div>
           )}
 

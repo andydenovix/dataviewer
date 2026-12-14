@@ -5,6 +5,7 @@ import { db, storage } from '../lib/firebase';
 import { collection, updateDoc, doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { parseFile } from '../lib/parsers';
+import { parseSampleFileName } from '../lib/sampleFiles';
 import { buildSampleFromRow, isValidRow } from '../lib/sampleBuilder';
 import { useAuth } from '../lib/AuthContext';
 import { useProtocols } from '@/hooks/useProtocols';
@@ -14,17 +15,6 @@ import { CloudFoldersPanel } from './CloudFoldersPanel';
 import { IngestKeysPanel } from './IngestKeysPanel';
 
 export const FileUpload: React.FC = () => {
-  const parseAOPIFilename = (fileName: string) => {
-    const regex = /^(.*?)(\d+)_(bf|red|green|result)_(.*)\.(png|jpg|jpeg|webp|pdf)$/i;
-    const match = fileName.match(regex);
-    if (!match) return null;
-    
-    return {
-      resultId: match[2],
-      tag: match[3].toLowerCase()
-    };
-  };
-
   const [uploading, setUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedProtocolId, setSelectedProtocolId] = useState('');
@@ -111,11 +101,11 @@ export const FileUpload: React.FC = () => {
       }
 
       const imageUploadPromises = imageFiles.map(async (imgFile) => {
-        const parsed = parseAOPIFilename(imgFile.name);
+        const parsed = parseSampleFileName(imgFile.name);
         if (!parsed) return;
 
-        const lookupKey = `id_${parsed.resultId}`;
-        const targetDocId = createdDocsMap.get(lookupKey);
+        const resultId = parsed.resultIds.find(id => createdDocsMap.has(`id_${id}`));
+        const targetDocId = resultId && createdDocsMap.get(`id_${resultId}`);
 
         if (targetDocId) {
           const storageRef = ref(storage, `samples/${targetDocId}/${parsed.tag}_${imgFile.name}`);
