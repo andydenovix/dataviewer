@@ -139,7 +139,8 @@ body {
   /* Segmented control: sunken track, white selected segment */
   .segmented { @apply inline-flex p-1 gap-1 rounded-2xl bg-slate-100; }
   .segment { @apply px-5 h-9 rounded-xl text-[15px] font-medium text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap; }
-  .segment[aria-pressed="true"] { @apply bg-white text-slate-900 shadow-sm; }
+  .segment[aria-pressed="true"],
+  .segment[aria-current="page"] { @apply bg-white text-slate-900 shadow-sm; }
 
   /* Fields: sunken fill, no border */
   .field { @apply h-11 w-full rounded-lg bg-slate-100 border border-transparent px-4 text-[15px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:border-brand focus:ring-2 focus:ring-brand/15; }

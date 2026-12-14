@@ -129,6 +129,7 @@ export interface IngestKey {
 export type FolderProviderId = 'google' | 'microsoft';
 
 export type ImportSource =
+  | { via: 'upload'; fileName: string }
   | { via: 'api'; keyId: string; keyName: string; fileName?: string }
   | { via: 'cloud-folder'; provider: FolderProviderId; sourceId: string; folderName: string; fileId: string; fileName: string };
 

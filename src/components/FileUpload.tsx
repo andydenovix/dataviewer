@@ -94,7 +94,7 @@ export const FileUpload: React.FC = () => {
             createdDocsMap.set(`id_${resultId}`, docRef.id);
           }
 
-          batch.set(docRef, { ...sample, createdAt: serverTimestamp() });
+          batch.set(docRef, { ...sample, importSource: { via: 'upload', fileName: csvFile.name }, createdAt: serverTimestamp() });
         }
         
         await batch.commit();

@@ -7,7 +7,7 @@ import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { Bell, X, Share2, CheckCheck, User, ChevronDown, LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { useHub, HUB_LABEL, type Hub } from '@/lib/HubContext';
+import { HUB_LABEL, HUB_PATH, useHubFromPath } from '@/lib/HubContext';
 import { listenToNotifications, markNotificationRead, markAllNotificationsRead } from './labService';
 import { convertFirestoreTimestampToDate } from '@/lib/utils';
 
@@ -36,7 +36,7 @@ export const Navbar = () => {
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
-  const { hub, setHub } = useHub();
+  const hub = useHubFromPath();
 
   useEffect(() => {
     if (user) {
@@ -80,7 +80,12 @@ export const Navbar = () => {
     signInWithPopup(auth, provider);
   };
 
-  const showHubs = !!user && pathname === '/';
+  const showNav = !!user;
+  const navItems = [
+    { href: '/', label: 'Dashboard', active: pathname === '/' },
+    { href: HUB_PATH.quant, label: HUB_LABEL.quant, active: hub === 'quant' },
+    { href: HUB_PATH.cell, label: HUB_LABEL.cell, active: hub === 'cell' },
+  ];
 
   return (
     <nav className="sticky top-0 z-50 bg-white border-b border-slate-200 no-print">
@@ -96,16 +101,21 @@ export const Navbar = () => {
           <span className="text-[20px] font-medium text-slate-900 tracking-tight truncate">Data Vault</span>
         </Link>
 
-        {/* Centre: hub switcher (own row on phones) */}
-        <div className={`justify-self-center col-span-2 order-last md:col-span-1 md:order-none ${showHubs ? '' : 'hidden md:block'}`}>
-          {showHubs && (
-            <div className="segmented" role="group" aria-label="Hub">
-              {(['quant', 'cell'] as Hub[]).map(h => (
-                <button key={h} className="segment" aria-pressed={hub === h} onClick={() => setHub(h)}>
-                  {HUB_LABEL[h]}
-                </button>
+        {/* Centre: main navigation (own row on phones) */}
+        <div className={`justify-self-center col-span-2 order-last md:col-span-1 md:order-none max-w-full overflow-x-auto ${showNav ? '' : 'hidden md:block'}`}>
+          {showNav && (
+            <nav className="segmented" aria-label="Main">
+              {navItems.map(item => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="segment inline-flex items-center px-3 text-sm sm:px-5 sm:text-[15px]"
+                  aria-current={item.active ? 'page' : undefined}
+                >
+                  {item.label}
+                </Link>
               ))}
-            </div>
+            </nav>
           )}
         </div>
 

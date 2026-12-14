@@ -3,7 +3,7 @@ import { Roboto } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/AuthContext";
 import { Navbar } from "@/components/Navbar";
-import { HubProvider } from "@/lib/HubContext";
+import { ScopeProvider } from "@/lib/ScopeContext";
 
 // CellDrop v2 type: Roboto (variable, so the design's 600 "SemiBold" renders true).
 const roboto = Roboto({
@@ -28,10 +28,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans bg-surface-bg text-slate-900">
         <AuthProvider>
-          <HubProvider>
+          <ScopeProvider>
             <Navbar />
             {children}
-          </HubProvider>
+          </ScopeProvider>
         </AuthProvider>
       </body>
     </html>

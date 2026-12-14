@@ -2,14 +2,13 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { doc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { LabSample } from '../types';
 import { convertFirestoreTimestampToDate } from '@/lib/utils';
 import { exportSamplesToCSV } from '@/lib/exportUtils';
 import { useAuth } from '@/lib/AuthContext';
 import { useSamples, PAGE_SIZE } from '@/hooks/useSamples';
 import { useProjects } from '@/hooks/useProjects';
-import { useLabs } from '@/hooks/useLabs';
 import { useDashboardFilters } from '@/hooks/useDashboardFilters';
 import { useDashboardModals } from '@/hooks/useDashboardModals';
 import { SpectralPlot } from './SpectralPlot';
@@ -23,7 +22,7 @@ import { usePersonalQCProfile } from '@/hooks/usePersonalQCProfile';
 import { evaluateSampleQC } from '@/lib/qcService';
 import { QCViolation } from '../types';
 import { ReplicateManager } from './ReplicateManager';
-import { shareSamplesWithLab, createLab, joinLab, deleteLab } from './labService';
+import { shareSamplesWithLab } from './labService';
 import { RatioDisplay } from './RatioDisplay';
 import { QCMatcher } from './QCMatcher';
 import { QCView } from './QCView';
@@ -40,7 +39,10 @@ import { useReferenceSpectra } from '@/hooks/useReferenceSpectra';
 import { SpectralFingerprintPanel } from './SpectralFingerprintPanel';
 import { Sheet } from './ui/Sheet';
 import { seedDemoData, clearDemoData } from '@/lib/demoData';
-import { useHub, HUB_LABEL } from '@/lib/HubContext';
+import { HUB_LABEL, type Hub } from '@/lib/HubContext';
+import { useScope, scopeTitle } from '@/lib/ScopeContext';
+import { ScopeSwitcher } from './ScopeSwitcher';
+import { LabGroupsPanel } from './LabGroupsPanel';
 
 const SortIcon = ({ field, currentKey, direction }: { field: string; currentKey: string; direction: 'asc' | 'desc' }) => {
   if (currentKey !== field) return <ArrowUpDown className="h-3.5 w-3.5 ml-1 opacity-30" />;
@@ -118,7 +120,7 @@ function DashboardSkeleton() {
   );
 }
 
-function EmptyState({ onLoadDemo, isDemoLoading }: { onLoadDemo: () => void; isDemoLoading: boolean }) {
+export function EmptyState({ onLoadDemo, isDemoLoading }: { onLoadDemo: () => void; isDemoLoading: boolean }) {
   return (
     <div className="w-full min-h-[70vh] flex items-center justify-center py-10">
       <div className="v2-card w-full max-w-lg p-8 sm:p-10">
@@ -174,18 +176,18 @@ const TYPE_LABEL: Record<string, string> = {
   spectro: 'UV-Vis', fluor: 'Fluorescence', 'cell-count': 'Cell count', image: 'Image',
 };
 
-export const SampleDashboard: React.FC = () => {
+export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
   const { user } = useAuth();
 
-  // --- Hub / view state ---
-  const { hub: activeHub } = useHub();
-  const [viewMode, setViewMode] = useState<'private' | 'groups'>('private');
-  const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
+  // --- Whose data (shared with the dashboard) ---
+  const { scope, labId, labs: userLabs, labsLoaded, refreshLabs, selectedLab } = useScope();
+  const labIds = useMemo(() => userLabs.map(l => l.id), [userLabs]);
+  const [labGroupsOpen, setLabGroupsOpen] = useState(false);
 
   // --- Data via hooks ---
-  const { samples: rawSamples, loading, loadingMore, error, hasMore, loadMore } = useSamples(user, viewMode, selectedLabId);
+  const { samples: rawSamples, loading, loadingMore, error, hasMore, loadMore } =
+    useSamples(user, { scope, labId, labIds, ready: labsLoaded });
   const { projects, refresh: refreshProjects } = useProjects(user?.uid);
-  const { labs: userLabs, refresh: refreshLabs } = useLabs(user?.uid);
   const protocols = useProtocols(user);
   const referenceSpectra = useReferenceSpectra(user);
   const hasDemoData = rawSamples.some(s => s.isDemo);
@@ -237,11 +239,9 @@ export const SampleDashboard: React.FC = () => {
 
   // Active profile: lab profile when in groups view, personal otherwise
   const activeQCProfile = useMemo(() => {
-    if (viewMode === 'groups' && selectedLabId) {
-      return userLabs.find(l => l.id === selectedLabId)?.qcProfile ?? null;
-    }
+    if (scope === 'lab') return selectedLab?.qcProfile ?? null;
     return personalQCProfile;
-  }, [viewMode, selectedLabId, userLabs, personalQCProfile]);
+  }, [scope, selectedLab, personalQCProfile]);
 
   // Per-sample QC violations — keyed by ID so sort/filter changes don't trigger recomputation
   const sampleViolations = useMemo((): Map<string, QCViolation[]> => {
@@ -270,10 +270,44 @@ export const SampleDashboard: React.FC = () => {
   };
 
   // --- Derived data ---
+  // A sample opened from a link (/cell-counting?sample=ID, e.g. from the
+  // dashboard's review list) may be older than the loaded page: fetch it.
+  const [linkedSample, setLinkedSample] = useState<LabSample | null>(null);
   const viewingSample = useMemo(
-    () => (modals.viewingSampleId ? samples.find(s => s.id === modals.viewingSampleId) : null),
-    [modals.viewingSampleId, samples]
+    () => (modals.viewingSampleId
+      ? samples.find(s => s.id === modals.viewingSampleId) ?? (linkedSample?.id === modals.viewingSampleId ? linkedSample : null)
+      : null),
+    [modals.viewingSampleId, samples, linkedSample]
   );
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('sample');
+    if (!id) return;
+    modals.openViewer(id);
+    getDoc(doc(db, 'samples', id))
+      .then(snap => { if (snap.exists()) setLinkedSample({ id: snap.id, ...snap.data() } as LabSample); })
+      .catch(err => console.error('Could not open linked sample', err));
+    // Drop the parameter so closing the viewer and refreshing doesn't reopen it.
+    params.delete('sample');
+    const url = new URL(window.location.href);
+    url.search = params.toString();
+    window.history.replaceState(null, '', url);
+    // Runs once on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sharing changes the documents, which only their owner may do.
+  const selectedAreMine = useMemo(() => {
+    const mine = new Set(samples.filter(s => s.userId === user?.uid).map(s => s.id));
+    return selectedSampleIds.every(id => mine.has(id));
+  }, [samples, selectedSampleIds, user?.uid]);
+
+  // The Type filter is remembered across visits; drop a choice from the other hub.
+  useEffect(() => {
+    const t = filters.filterType;
+    if (t !== 'all' && (activeHub === 'cell' || t === 'cell-count')) filters.setFilterType('all');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeHub, filters.filterType]);
 
   const getFuzzy = (meta: any, part: string) => {
     if (!meta) return undefined;
@@ -397,49 +431,6 @@ export const SampleDashboard: React.FC = () => {
     showToast(`${ids.length} sample(s) deleted`, 'undo', undo);
   };
 
-  const handleCreateLab = async () => {
-    const name = window.prompt('Enter a name for your new Lab Group:');
-    if (name && name.trim() && user) {
-      setIsActionLoading(true);
-      try {
-        await createLab(name.trim(), user.uid);
-        refreshLabs();
-        showToast('Lab Group created successfully!', 'success');
-      } catch {
-        showToast('Failed to create lab group.', 'error');
-      } finally {
-        setIsActionLoading(false);
-      }
-    }
-  };
-
-  const handleJoinLab = async () => {
-    const code = window.prompt('Enter the 6-character lab join code:');
-    if (code && code.trim() && user) {
-      setIsActionLoading(true);
-      try {
-        await joinLab(code.trim(), user.uid);
-        refreshLabs();
-        showToast('Successfully joined lab!', 'success');
-      } catch (err: any) {
-        showToast(err.message || 'Failed to join lab group.', 'error');
-      } finally {
-        setIsActionLoading(false);
-      }
-    }
-  };
-
-  const handleDeleteLab = async (lab: { id: string; name: string; creatorId: string; joinCode: string; members: string[] }) => {
-    if (!window.confirm(`Permanently delete group "${lab.name}"? Data will be unshared but not deleted.`)) return;
-    try {
-      await deleteLab(lab.id);
-      refreshLabs();
-      if (selectedLabId === lab.id) setSelectedLabId(null);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const handleLoadDemo = async () => {
     if (!user) return;
     if (!window.confirm('Load demo data? This will add ~38 sample records and 3 protocols to your account. You can clear them at any time.')) return;
@@ -473,7 +464,7 @@ export const SampleDashboard: React.FC = () => {
   // --- Render guards ---
   if (loading) return <DashboardSkeleton />;
   if (error) return <div className="text-center p-8 text-red-600">Error: {error}</div>;
-  if (samples.length === 0) return <EmptyState onLoadDemo={handleLoadDemo} isDemoLoading={isDemoLoading} />;
+  if (samples.length === 0 && (scope === 'all' || scope === 'mine')) return <EmptyState onLoadDemo={handleLoadDemo} isDemoLoading={isDemoLoading} />;
 
   if (modals.activeModal === 'replicates')
     return (
@@ -520,7 +511,6 @@ export const SampleDashboard: React.FC = () => {
   }
 
   const isQuant = activeHub === 'quant';
-  const selectedLab = selectedLabId ? userLabs.find(l => l.id === selectedLabId) : null;
   const projectName = filters.filterProjectId === 'all'
     ? 'All projects'
     : filters.filterProjectId === ''
@@ -556,7 +546,8 @@ export const SampleDashboard: React.FC = () => {
             {hasMore && (
               <div className="px-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm text-slate-600 flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
-                Showing the {rawSamples.length} most recent samples. Use &ldquo;Load more&rdquo; at the bottom of the list for older data.
+                {`Showing ${hubSamples.length} ${HUB_LABEL[activeHub].toLowerCase()} ${hubSamples.length === 1 ? 'sample' : 'samples'} from the ${rawSamples.length} most recent. `}
+                Use &ldquo;Load more&rdquo; at the bottom of the list for older data.
               </div>
             )}
             {hasDemoData && (
@@ -578,12 +569,10 @@ export const SampleDashboard: React.FC = () => {
           <aside className="order-2 lg:order-none space-y-4 print:hidden lg:sticky lg:top-[84px]">
             <section className="v2-card p-5 space-y-4">
               <h2 className="text-[22px] leading-7 font-semibold text-slate-900">Find samples</h2>
-              <div className="segmented w-full" role="group" aria-label="Data source">
-                <button className="segment flex-1" aria-pressed={viewMode === 'private'} onClick={() => setViewMode('private')}>
-                  My data
-                </button>
-                <button className="segment flex-1" aria-pressed={viewMode === 'groups'} onClick={() => { setViewMode('groups'); setSelectedLabId(null); }}>
-                  Lab groups ({userLabs.length})
+              <div className="space-y-1.5">
+                <ScopeSwitcher fullWidth />
+                <button onClick={() => setLabGroupsOpen(true)} className="text-sm text-brand font-medium hover:underline">
+                  Manage lab groups
                 </button>
               </div>
               <div className="relative">
@@ -596,16 +585,17 @@ export const SampleDashboard: React.FC = () => {
                   onChange={e => filters.setSearchTerm(e.target.value)}
                 />
               </div>
-              <div>
-                <label className="field-label" htmlFor="f-type">Type</label>
-                <select id="f-type" className="field" value={filters.filterType} onChange={e => filters.setFilterType(e.target.value)}>
-                  <option value="all">All types</option>
-                  <option value="spectro">UV-Vis</option>
-                  <option value="fluor">Fluorescence</option>
-                  <option value="cell-count">Cell count</option>
-                  <option value="image">Image</option>
-                </select>
-              </div>
+              {isQuant && (
+                <div>
+                  <label className="field-label" htmlFor="f-type">Type</label>
+                  <select id="f-type" className="field" value={filters.filterType} onChange={e => filters.setFilterType(e.target.value)}>
+                    <option value="all">UV-Vis and fluorescence</option>
+                    <option value="spectro">UV-Vis</option>
+                    <option value="fluor">Fluorescence</option>
+                    <option value="image">Image</option>
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="field-label" htmlFor="f-app">Application</label>
                 <select id="f-app" className="field" value={filters.filterApp} onChange={e => filters.setFilterApp(e.target.value)}>
@@ -656,63 +646,9 @@ export const SampleDashboard: React.FC = () => {
 
           {/* ── Right column: results ───────────────────────────────────────── */}
           <section className="order-1 lg:order-none v2-card overflow-hidden min-w-0 print:overflow-visible print:border-none print:shadow-none print:rounded-none">
-            {viewMode === 'groups' && !selectedLabId ? (
-              <div className="print:hidden">
-                <div className="px-6 py-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-[22px] leading-7 font-semibold text-slate-900">Lab groups</h2>
-                    <p className="text-sm text-slate-500">Share results with colleagues in a group</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={handleJoinLab} disabled={isActionLoading} className="btn btn-secondary">
-                      {isActionLoading ? 'Joining…' : 'Join with code'}
-                    </button>
-                    <button onClick={handleCreateLab} disabled={isActionLoading} className="btn btn-primary">
-                      <Plus className="h-4 w-4" /> {isActionLoading ? 'Creating…' : 'New group'}
-                    </button>
-                  </div>
-                </div>
-                {userLabs.length === 0 ? (
-                  <div className="py-16 text-center">
-                    <Users className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                    <p className="text-[15px] text-slate-500">You are not in any lab groups yet.</p>
-                  </div>
-                ) : (
-                  <div className="p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {userLabs.map(lab => {
-                      const isLabAdmin = lab.creatorId === user?.uid;
-                      return (
-                        <div key={lab.id} className="rounded-2xl border border-slate-200 p-5 flex flex-col">
-                          <div className="flex justify-between items-start mb-4">
-                            <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center"><Users className="h-5 w-5" /></span>
-                            {isLabAdmin && (
-                              <button onClick={() => handleDeleteLab(lab)} className="icon-btn h-8 w-8 text-slate-400 hover:text-dead" title="Delete group">
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
-                          <h3 className="text-[17px] font-medium text-slate-900 mb-1">{lab.name}</h3>
-                          <p className="text-sm text-slate-500 mb-5">
-                            Invite code <code className="ml-1 px-2 py-0.5 rounded-md bg-slate-100 font-mono text-slate-800">{lab.joinCode}</code>
-                          </p>
-                          <button onClick={() => setSelectedLabId(lab.id)} className="btn btn-soft w-full mt-auto">
-                            View shared samples
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
+            <>
                 {/* Results header */}
                 <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center gap-3 min-h-[76px] print:hidden">
-                  {selectedLab && (
-                    <button onClick={() => setSelectedLabId(null)} className="icon-btn -ml-2" title="Back to lab groups">
-                      <ChevronLeft className="h-5 w-5" />
-                    </button>
-                  )}
                   <div className="mr-auto min-w-0">
                     <h2 className="text-[22px] leading-7 font-semibold text-slate-900">
                       {selectedSampleIds.length > 0
@@ -720,7 +656,7 @@ export const SampleDashboard: React.FC = () => {
                         : `${visibleCount} ${visibleCount === 1 ? 'sample' : 'samples'}`}
                     </h2>
                     <p className="text-sm text-slate-500 truncate">
-                      {selectedLab ? `${selectedLab.name} · shared samples` : HUB_LABEL[activeHub]} · {projectName}
+                      {scopeTitle(scope, selectedLab)} · {HUB_LABEL[activeHub]} · {projectName}
                     </p>
                   </div>
 
@@ -740,7 +676,7 @@ export const SampleDashboard: React.FC = () => {
                         <option value="__none__">Remove from project</option>
                         {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                       </select>
-                      {userLabs.length > 0 && viewMode === 'private' && (
+                      {userLabs.length > 0 && selectedAreMine && (
                         userLabs.length === 1 ? (
                           <button onClick={() => handleShareWithLab(userLabs[0].id)} disabled={isActionLoading} className="btn btn-secondary">
                             <Share2 className="h-4 w-4" /> Share
@@ -1044,8 +980,7 @@ export const SampleDashboard: React.FC = () => {
                     </button>
                   </div>
                 )}
-              </>
-            )}
+            </>
           </section>
         </div>
       </div>
@@ -1056,6 +991,7 @@ export const SampleDashboard: React.FC = () => {
         </Sheet>
       )}
 
+      {labGroupsOpen && <LabGroupsPanel onClose={() => setLabGroupsOpen(false)} onViewLab={() => setLabGroupsOpen(false)} />}
       {viewingSample && <SampleViewer sample={viewingSample} onClose={modals.closeAll} />}
       {modals.comparingSamples && <CellCountComparison samples={modals.comparingSamples} onClose={modals.closeAll} />}
 
