@@ -1,28 +1,165 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * CellDrop v2 design tokens (Figma "CellDrop v2 · Redesign").
+ * The v2 neutrals replace Tailwind's slate/gray scales and the brand blue,
+ * live green and dead red replace blue/emerald/red, so existing utility
+ * classes pick the new look up everywhere. Weights stop at 600 and radii
+ * follow the design (cards 24–28 px, pill buttons).
+ */
+@theme {
+  --font-sans: var(--font-roboto), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* v2 surfaces and text */
+  --color-surface-bg: #f3f5f8;
+  --color-surface-card: #ffffff;
+  --color-surface-sunken: #eceff3;
+  --color-surface-inverse: #11161d;
+  --color-brand: #0d47a1;
+  --color-brand-soft: #e7eefa;
+  --color-live: #2e9d47;
+  --color-dead: #d93025;
+
+  /* Neutrals: 50 bg · 100 sunken · 200 border · 300 strong border · 400 tertiary · 500 secondary · 900 primary */
+  --color-slate-50: #f3f5f8;
+  --color-slate-100: #eceff3;
+  --color-slate-200: #e2e6ec;
+  --color-slate-300: #c9d0da;
+  --color-slate-400: #8a93a0;
+  --color-slate-500: #5a6472;
+  --color-slate-600: #444d5a;
+  --color-slate-700: #303843;
+  --color-slate-800: #1f262f;
+  --color-slate-900: #141a21;
+  --color-slate-950: #11161d;
+  --color-gray-50: #f3f5f8;
+  --color-gray-100: #eceff3;
+  --color-gray-200: #e2e6ec;
+  --color-gray-300: #c9d0da;
+  --color-gray-400: #8a93a0;
+  --color-gray-500: #5a6472;
+  --color-gray-600: #444d5a;
+  --color-gray-700: #303843;
+  --color-gray-800: #1f262f;
+  --color-gray-900: #141a21;
+
+  /* CellDrop blue */
+  --color-blue-50: #e7eefa;
+  --color-blue-100: #d3e0f5;
+  --color-blue-200: #aac3ec;
+  --color-blue-300: #7aa0dc;
+  --color-blue-400: #4a7bc8;
+  --color-blue-500: #255fb5;
+  --color-blue-600: #0d47a1;
+  --color-blue-700: #0b3d8a;
+  --color-blue-800: #093272;
+  --color-blue-900: #072759;
+
+  /* Live (green) */
+  --color-emerald-50: #eaf6ed;
+  --color-emerald-100: #d4eed9;
+  --color-emerald-200: #a9dcb4;
+  --color-emerald-300: #79c78b;
+  --color-emerald-400: #4fb166;
+  --color-emerald-500: #2e9d47;
+  --color-emerald-600: #26883c;
+  --color-emerald-700: #1f7232;
+  --color-emerald-800: #185a27;
+  --color-green-500: #2e9d47;
+  --color-green-600: #26883c;
+
+  /* Dead / error (red) */
+  --color-red-50: #fdecea;
+  --color-red-100: #fad3cf;
+  --color-red-200: #f4a8a1;
+  --color-red-300: #ec7b71;
+  --color-red-400: #e35447;
+  --color-red-500: #d93025;
+  --color-red-600: #c0271d;
+  --color-red-700: #a12018;
+  --color-red-800: #801a13;
+
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+
+  --radius-md: 0.625rem;   /* 10px */
+  --radius-lg: 0.75rem;    /* 12px: fields */
+  --radius-xl: 1rem;       /* 16px: tiles, menus */
+  --radius-2xl: 1.5rem;    /* 24px: cards */
+  --radius-3xl: 1.75rem;   /* 28px: sheets */
+
+  --shadow-sm: 0 1px 2px rgb(17 22 29 / 0.04), 0 1px 3px rgb(17 22 29 / 0.05);
+  --shadow-md: 0 2px 8px rgb(17 22 29 / 0.06), 0 1px 2px rgb(17 22 29 / 0.04);
+  --shadow-lg: 0 8px 24px rgb(17 22 29 / 0.08), 0 2px 6px rgb(17 22 29 / 0.04);
+  --shadow-xl: 0 12px 32px rgb(17 22 29 / 0.10), 0 2px 8px rgb(17 22 29 / 0.05);
+  --shadow-2xl: 0 20px 48px rgb(17 22 29 / 0.14);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+/* Tailwind v4 defaults borders to currentColor; the v2 design uses 1 px light borders. */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-slate-200); }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/* Plotly charts: Roboto everywhere (overrides Plotly's inline font styles). */
+.js-plotly-plot .plotly text, .js-plotly-plot .plotly .legendtext { font-family: var(--font-sans) !important; }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface-bg);
+  color: var(--color-slate-900);
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheetIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes popIn { from { transform: scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ─── v2 components ───────────────────────────────────────────────────────── */
+@layer components {
+  /* White card, 1 px border, soft shadow */
+  .v2-card { @apply bg-white border border-slate-200 rounded-2xl shadow-sm; }
+
+  /* Buttons: pill-shaped. Primary = brand fill, secondary = outline,
+     soft = brand-soft fill, ghost = text only. */
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 h-10 text-[15px] font-medium transition-colors whitespace-nowrap disabled:opacity-50 disabled:pointer-events-none; }
+  .btn-sm { @apply h-8 px-3.5 text-sm gap-1.5; }
+  .btn-lg { @apply h-12 px-7 text-base; }
+  .btn-primary { @apply bg-brand text-white hover:bg-blue-700; }
+  .btn-secondary { @apply bg-white text-brand border border-slate-300 hover:bg-slate-50; }
+  .btn-soft { @apply bg-brand-soft text-brand hover:bg-blue-100; }
+  .btn-ghost { @apply text-brand hover:bg-brand-soft; }
+  .btn-neutral { @apply bg-slate-100 text-slate-700 hover:bg-slate-200; }
+  .btn-danger { @apply text-dead hover:bg-red-50; }
+  .btn-live { @apply bg-live text-white hover:bg-emerald-600; }
+
+  /* Square-ish icon button (hamburger style) */
+  .icon-btn { @apply inline-flex items-center justify-center h-10 w-10 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors; }
+
+  /* Segmented control: sunken track, white selected segment */
+  .segmented { @apply inline-flex p-1 gap-1 rounded-2xl bg-slate-100; }
+  .segment { @apply px-5 h-9 rounded-xl text-[15px] font-medium text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap; }
+  .segment[aria-pressed="true"] { @apply bg-white text-slate-900 shadow-sm; }
+
+  /* Fields: sunken fill, no border */
+  .field { @apply h-11 w-full rounded-lg bg-slate-100 border border-transparent px-4 text-[15px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:border-brand focus:ring-2 focus:ring-brand/15; }
+  select.field { @apply appearance-none pr-10 bg-no-repeat cursor-pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235a6472' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right 0.75rem center; }
+  .field-label { @apply block text-[15px] text-slate-500 mb-1.5; }
+
+  /* Chips (pill with optional dark "selected" state) */
+  .chip { @apply inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border border-slate-200 bg-white text-sm font-medium text-slate-800 hover:bg-slate-50 transition-colors; }
+  .chip-dark { @apply inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-surface-inverse text-white text-sm font-medium; }
+
+  /* Small status badges */
+  .badge { @apply inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-xs font-medium whitespace-nowrap; }
+
+  /* Label / value row (StatRow) */
+  .stat-row { @apply flex items-center justify-between py-3 border-b border-slate-200 last:border-0 text-[15px]; }
+  .stat-row > :first-child { @apply text-slate-500; }
+  .stat-row > :last-child { @apply font-medium text-slate-900 tabular-nums; }
+
+  /* Native checkboxes in brand blue */
+  input[type="checkbox"] { accent-color: var(--color-brand); }
 }
 
 @media print {

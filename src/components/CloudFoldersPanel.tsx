@@ -87,8 +87,7 @@ function PrimaryButton({ busy, disabled, onClick, children }: { busy?: boolean; 
     <button
       onClick={onClick}
       disabled={disabled || busy}
-      className="shrink-0 px-4 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-50 flex items-center justify-center gap-2"
-      style={{ backgroundColor: BRAND_COLOR }}
+      className="btn btn-primary shrink-0"
     >
       {busy && <LoaderCircle className="h-4 w-4 animate-spin" />} {children}
     </button>
@@ -210,7 +209,7 @@ function GoogleConnect({ user, labs, protocols, guideOpen }: { user: User; labs:
     <div className="space-y-8">
       <SetupGuide provider="google" serviceAccountEmail={config.serviceAccountEmail} open={guideOpen} />
       <section>
-        <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-5">Connect a Google Drive folder</label>
+        <label className="block text-xs font-black text-slate-400 mb-5">Connect a Google Drive folder</label>
 
         <Step n={1} title="Share the folder with Data Vault">
           <p className="text-sm text-slate-500 mb-2">In Google Drive, share the folder your instrument exports to with this address. <b>Viewer</b> access is enough; Data Vault never changes your files.</p>
@@ -320,7 +319,7 @@ function MicrosoftConnect({ user, labs, protocols, guideOpen, initialResult }: {
     <div className="space-y-8">
       <SetupGuide provider="microsoft" serviceAccountEmail={null} open={guideOpen} />
       <section>
-        <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-5">Connect a OneDrive / SharePoint folder</label>
+        <label className="block text-xs font-black text-slate-400 mb-5">Connect a OneDrive / SharePoint folder</label>
 
         <Step n={1} title="Connect your Microsoft account">
           {signedIn ? (
@@ -408,7 +407,7 @@ function ConnectedFolders({ user, sources, labs, protocols }: { user: User; sour
 
   return (
     <section>
-      <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">Connected folders</label>
+      <label className="block text-xs font-black text-slate-400 mb-4">Connected folders</label>
       {sorted.length === 0 ? (
         <p className="text-sm text-slate-400">No folders connected yet.</p>
       ) : (
@@ -425,7 +424,7 @@ function ConnectedFolders({ user, sources, labs, protocols }: { user: User; sour
                           {s.folderName} <ExternalLink className="h-3 w-3 text-slate-400 shrink-0" />
                         </a>
                       ) : <span className="truncate">{s.folderName}</span>}
-                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">
+                      <span className="shrink-0 text-xs font-bold text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">
                         {PROVIDER_LABEL[s.provider ?? 'google']}
                       </span>
                     </p>
@@ -490,26 +489,24 @@ export function CloudFoldersPanel({ user, labs, protocols, onClose, initialProvi
   const guideOpen = !sources.some(s => (s.provider ?? 'google') === provider);
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col">
-      <div className="border-b border-slate-200 px-6 py-4 flex items-center gap-3 shrink-0">
-        <button onClick={onClose} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Back
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col">
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center gap-3 shrink-0">
+        <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="w-px h-5 bg-slate-200" />
-        <Cloud className="h-5 w-5" style={{ color: BRAND_COLOR }} />
-        <h1 className="text-base font-bold text-slate-900 mr-auto">Cloud folders</h1>
+        <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><Cloud className="h-5 w-5" /></span>
+        <h1 className="text-[20px] leading-6 font-medium text-slate-900 mr-auto">Cloud folders</h1>
         <p className="text-xs text-slate-400 hidden sm:block">Instrument exports saved to a cloud folder are imported automatically every few minutes</p>
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto p-8 space-y-10">
-          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-white">
+        <div className="max-w-3xl mx-auto my-4 sm:my-6 p-6 sm:p-8 space-y-10 v2-card">
+          <div className="segmented">
             {(['google', 'microsoft'] as const).map(p => (
               <button
                 key={p}
                 onClick={() => setProvider(p)}
-                className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${provider === p ? 'text-white' : 'text-slate-500 hover:text-slate-700'}`}
-                style={provider === p ? { backgroundColor: BRAND_COLOR } : {}}
+                className="segment" aria-pressed={provider === p}
               >
                 {PROVIDER_LABEL[p]}
               </button>

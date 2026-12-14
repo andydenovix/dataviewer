@@ -13,10 +13,10 @@ type Tab = 'library' | 'analysis';
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: SpectralScore['overallStatus'] }) {
-  if (status === 'pass')    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700"><CheckCircle className="h-3 w-3" /> PASS</span>;
-  if (status === 'warn')    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700"><AlertTriangle className="h-3 w-3" /> WARN</span>;
-  if (status === 'fail')    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-red-50 text-red-700"><XCircle className="h-3 w-3" /> FAIL</span>;
-  return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-400"><Minus className="h-3 w-3" /> —</span>;
+  if (status === 'pass')    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black bg-emerald-50 text-emerald-700"><CheckCircle className="h-3 w-3" /> PASS</span>;
+  if (status === 'warn')    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black bg-amber-50 text-amber-700"><AlertTriangle className="h-3 w-3" /> WARN</span>;
+  if (status === 'fail')    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black bg-red-50 text-red-700"><XCircle className="h-3 w-3" /> FAIL</span>;
+  return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black bg-slate-100 text-slate-400"><Minus className="h-3 w-3" /> —</span>;
 }
 
 function SimilarityBar({ value }: { value: number }) {
@@ -27,7 +27,7 @@ function SimilarityBar({ value }: { value: number }) {
       <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color }} />
       </div>
-      <span className="text-xs font-mono font-bold" style={{ color }}>{pct.toFixed(1)}%</span>
+      <span className="text-xs tabular-nums font-bold" style={{ color }}>{pct.toFixed(1)}%</span>
     </div>
   );
 }
@@ -129,7 +129,7 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
       if (!plotlyRef.current) plotlyRef.current = (await import('plotly.js')).default;
       if (!mounted || !plotRef.current) return;
 
-      const COLORS = ['#3368c6','#8b5cf6','#10b981','#f59e0b','#ef4444','#06b6d4'];
+      const COLORS = ['#0D47A1','#8b5cf6','#10b981','#f59e0b','#ef4444','#06b6d4'];
       const traces: any[] = appRefs.map((ref, i) => ({
         x: ref.wavelengths,
         y: ref.absorbance,
@@ -201,44 +201,41 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col">
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col">
       {/* Header */}
-      <div className="border-b border-slate-200 px-6 py-4 flex flex-wrap items-center gap-3 shrink-0">
-        <button onClick={onClose} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Back to Dashboard
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center gap-3 shrink-0">
+        <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="w-px h-5 bg-slate-200" />
-        <Scan className="h-5 w-5" style={{ color: BRAND_COLOR }} />
-        <h1 className="text-base font-bold text-slate-900 mr-auto">Spectral Fingerprinting & Anomaly Detection</h1>
+        <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><Scan className="h-5 w-5" /></span>
+        <h1 className="text-[20px] leading-6 font-medium text-slate-900 mr-auto">Spectral Fingerprinting & Anomaly Detection</h1>
 
         {/* Application selector */}
         {applications.length > 0 && (
           <select
             value={selectedApp}
             onChange={e => setSelectedApp(e.target.value)}
-            className="px-3 py-1.5 border rounded-lg text-sm bg-white outline-none font-medium"
+            className="field h-10 w-auto text-sm"
           >
             {applications.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         )}
 
         {/* Tab switcher */}
-        <div className="flex rounded-lg border overflow-hidden text-sm">
+        <div className="segmented">
           <button
             onClick={() => setTab('library')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 font-bold transition-colors ${tab === 'library' ? 'text-white' : 'text-slate-600 hover:bg-slate-50'}`}
-            style={tab === 'library' ? { backgroundColor: BRAND_COLOR } : {}}
+            className="segment inline-flex items-center gap-1.5" aria-pressed={tab === 'library'}
           >
             <BookOpen className="h-3.5 w-3.5" /> Reference Library
           </button>
           <button
             onClick={() => setTab('analysis')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 font-bold transition-colors ${tab === 'analysis' ? 'text-white' : 'text-slate-600 hover:bg-slate-50'}`}
-            style={tab === 'analysis' ? { backgroundColor: BRAND_COLOR } : {}}
+            className="segment inline-flex items-center gap-1.5" aria-pressed={tab === 'analysis'}
           >
             <BarChart2 className="h-3.5 w-3.5" /> Batch Analysis
             {(analysisStats.warn + analysisStats.fail) > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 bg-red-100 text-red-700 rounded-full text-[10px] font-black">
+              <span className="ml-1 px-1.5 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-black">
                 {analysisStats.warn + analysisStats.fail}
               </span>
             )}
@@ -272,7 +269,7 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
               </div>
             ) : (
               <>
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
+                <p className="text-xs font-black text-slate-400 mb-2">
                   Reference Overlay — {appRefs.length} spectrum{appRefs.length !== 1 ? 'a' : ''}
                 </p>
                 <div ref={plotRef} className="flex-1 min-h-0" style={{ minHeight: 280 }} />
@@ -286,13 +283,13 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
             <div className="flex-1 overflow-y-auto">
               {appRefs.length > 0 && (
                 <div className="p-3 border-b border-slate-100">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Stored References</p>
+                  <p className="text-xs font-black text-slate-400 mb-2">Stored References</p>
                   <div className="space-y-1">
                     {appRefs.map(ref => (
                       <div key={ref.id} className="flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-lg">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-slate-700 truncate">{ref.sampleName}</p>
-                          <p className="text-[10px] text-slate-400">{ref.wavelengths.length} pts</p>
+                          <p className="text-xs text-slate-400">{ref.wavelengths.length} pts</p>
                         </div>
                         <button
                           onClick={() => handleRemoveReference(ref)}
@@ -309,7 +306,7 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
 
               {/* Candidates to add */}
               <div className="p-3">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
+                <p className="text-xs font-black text-slate-400 mb-2">
                   Add from Loaded Samples
                 </p>
                 {candidateSamples.length === 0 ? (
@@ -324,13 +321,12 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
                       <div key={s.id} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 rounded-lg group">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm text-slate-600 truncate">{s.sampleName}</p>
-                          <p className="text-[10px] text-slate-400">{s.data!.wavelengths.length} pts · {s.concentration?.toFixed(1)} {s.metadata.unit}</p>
+                          <p className="text-xs text-slate-400">{s.data!.wavelengths.length} pts · {s.concentration?.toFixed(1)} {s.metadata.unit}</p>
                         </div>
                         <button
                           onClick={() => handleAddReference(s)}
                           disabled={adding.has(s.id!)}
-                          className="flex items-center gap-1 px-2 py-1 text-xs font-bold rounded border transition-colors disabled:opacity-50"
-                          style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
+                          className="btn btn-soft btn-sm"
                         >
                           <Plus className="h-3 w-3" />
                           {adding.has(s.id!) ? '…' : 'Add'}
@@ -366,7 +362,7 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
             ].map(({ label, value, color }) => (
               <div key={label} className="text-center">
                 <p className={`text-3xl font-black ${color}`}>{value}</p>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+                <p className="text-xs font-bold text-slate-400">{label}</p>
               </div>
             ))}
             {appRefs.length === 0 && (
@@ -408,13 +404,13 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
                       )}
 
                       {score.anomalyFlags.length > 0 && (
-                        <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
                           {score.anomalyFlags.length} flag{score.anomalyFlags.length !== 1 ? 's' : ''}
                         </span>
                       )}
 
                       {score.bestReferenceMatch && score.cosineSimilarity < 0.99 && (
-                        <span className="text-[10px] text-slate-400 hidden sm:block">
+                        <span className="text-xs text-slate-400 hidden sm:block">
                           vs. {score.bestReferenceMatch}
                         </span>
                       )}
@@ -430,7 +426,7 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
                         {/* Reference scores */}
                         {score.referenceScores.length > 0 && (
                           <div className="mt-3 mb-4">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Similarity to References</p>
+                            <p className="text-xs font-black text-slate-400 mb-2">Similarity to References</p>
                             <div className="space-y-1.5">
                               {score.referenceScores.map(rs => (
                                 <div key={rs.name} className="flex items-center gap-3">
@@ -466,11 +462,11 @@ export const SpectralFingerprintPanel: React.FC<SpectralFingerprintPanelProps> =
                               <div>
                                 <p className="text-sm font-bold text-slate-800">
                                   {flag.name}
-                                  <span className="ml-2 text-[10px] font-black text-slate-400 uppercase tracking-wide">{flag.wavelengthRegion}</span>
+                                  <span className="ml-2 text-xs font-black text-slate-400">{flag.wavelengthRegion}</span>
                                 </p>
                                 <p className="text-xs text-slate-600 mt-0.5">{flag.description}</p>
                                 <div className="mt-2 pt-2 border-t border-slate-200/60">
-                                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Likely cause & remediation</p>
+                                  <p className="text-xs font-black text-slate-400 mb-1">Likely cause & remediation</p>
                                   <p className="text-xs text-slate-700 leading-relaxed">{flag.likelyCause}</p>
                                 </div>
                               </div>

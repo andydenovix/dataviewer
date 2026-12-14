@@ -18,7 +18,7 @@ const METRICS: { key: MetricKey; label: string; unit: string }[] = [
   { key: 'totalCells',     label: 'Total Cells',    unit: 'cells/mL' },
 ];
 
-const PALETTE = ['#3368c6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
+const PALETTE = ['#0D47A1', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -198,41 +198,37 @@ export const TrendChart: React.FC<TrendChartProps> = ({ samples, onClose }) => {
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col">
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col">
       {/* Header */}
-      <div className="border-b border-slate-200 px-6 py-4 flex flex-wrap items-center gap-3 shrink-0">
-        <button
-          onClick={onClose}
-          className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Dashboard
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center gap-3 shrink-0">
+        <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="w-px h-5 bg-slate-200" />
-        <TrendingUp className="h-5 w-5" style={{ color: BRAND_COLOR }} />
-        <h1 className="text-base font-bold text-slate-900 mr-auto">Trend & Drift Analytics</h1>
+        <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><TrendingUp className="h-5 w-5" /></span>
+        <h1 className="text-[20px] leading-6 font-medium text-slate-900 mr-auto">Trend & Drift Analytics</h1>
 
         {/* Controls */}
         <select
           value={metric}
           onChange={e => setMetric(e.target.value as MetricKey)}
-          className="px-3 py-1.5 border rounded-lg text-sm bg-white outline-none font-medium"
+          className="field h-10 w-auto text-sm"
         >
           {METRICS.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
         </select>
         <select
           value={filterApp}
           onChange={e => setFilterApp(e.target.value)}
-          className="px-3 py-1.5 border rounded-lg text-sm bg-white outline-none"
+          className="field h-10 w-auto text-sm"
         >
           <option value="all">All Applications</option>
           {applications.map(a => <option key={a} value={a}>{a}</option>)}
         </select>
-        <div className="flex rounded-lg border overflow-hidden text-sm">
+        <div className="segmented">
           {(['all', '1y', '6m', '3m'] as const).map(r => (
             <button
               key={r}
               onClick={() => setTimeRange(r)}
-              className={`px-3 py-1.5 font-medium transition-colors ${timeRange === r ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+              className="segment px-3.5" aria-pressed={timeRange === r}
             >
               {r === 'all' ? 'All time' : r}
             </button>
@@ -268,7 +264,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({ samples, onClose }) => {
         {/* Drift summary cards */}
         {driftStats.length > 0 && (
           <div className="border-t border-slate-100 px-6 py-4 bg-slate-50/60 shrink-0">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">Drift Summary</p>
+            <p className="text-xs font-black text-slate-400 mb-3">Drift Summary</p>
             <div className="flex flex-wrap gap-3">
               {driftStats.map(({ app, n, mean, cv, driftPct }) => {
                 const drifting = driftPct != null && Math.abs(driftPct) > 2;
@@ -278,12 +274,12 @@ export const TrendChart: React.FC<TrendChartProps> = ({ samples, onClose }) => {
                     className={`flex items-center gap-4 px-4 py-2.5 rounded-xl border bg-white ${drifting ? 'border-amber-200' : 'border-slate-200'}`}
                   >
                     <div>
-                      <p className="text-[10px] font-bold text-slate-400 truncate max-w-[150px]">{app}</p>
-                      <p className="text-lg font-black font-mono text-slate-900">{mean.toFixed(3)}</p>
-                      <p className="text-[10px] text-slate-400">{n} point{n !== 1 ? 's' : ''}</p>
+                      <p className="text-xs font-bold text-slate-400 truncate max-w-[150px]">{app}</p>
+                      <p className="text-lg font-black tabular-nums text-slate-900">{mean.toFixed(3)}</p>
+                      <p className="text-xs text-slate-400">{n} point{n !== 1 ? 's' : ''}</p>
                     </div>
                     <div className="text-center">
-                      <p className="text-[10px] text-slate-400 uppercase font-bold">CV</p>
+                      <p className="text-xs text-slate-400 font-bold">CV</p>
                       <p className={`text-sm font-bold ${cv > 10 ? 'text-amber-600' : 'text-emerald-600'}`}>{cv.toFixed(1)}%</p>
                     </div>
                     {driftPct != null && (
@@ -292,7 +288,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({ samples, onClose }) => {
                         : driftPct < -0.5 ? <TrendingDown className="h-4 w-4 text-blue-500" />
                         :                   <Minus        className="h-4 w-4 text-slate-300" />}
                         <div>
-                          <p className="text-[10px] text-slate-400 uppercase font-bold">Drift/mo</p>
+                          <p className="text-xs text-slate-400 font-bold">Drift/mo</p>
                           <p className={`text-sm font-bold ${drifting ? 'text-amber-600' : 'text-slate-500'}`}>
                             {driftPct > 0 ? '+' : ''}{driftPct.toFixed(1)}%
                           </p>

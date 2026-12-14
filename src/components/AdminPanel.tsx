@@ -12,7 +12,7 @@ import { BRAND_COLOR } from '../lib/constants';
 function SectionHeader({ title }: { title: string }) {
   return (
     <div className="flex items-center gap-3 mb-4 mt-8 first:mt-0">
-      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{title}</span>
+      <span className="text-xs font-black text-slate-400">{title}</span>
       <div className="flex-1 h-px bg-slate-100" />
     </div>
   );
@@ -40,7 +40,7 @@ function RangeRow({
       </button>
       <div className="w-32 shrink-0">
         <p className="text-sm font-semibold text-slate-700">{label}</p>
-        {hint && <p className="text-[10px] text-slate-400">{hint}</p>}
+        {hint && <p className="text-xs text-slate-400">{hint}</p>}
       </div>
       <div className="flex items-center gap-2 text-sm">
         <span className="text-slate-400 text-xs">min</span>
@@ -50,7 +50,7 @@ function RangeRow({
           disabled={!t.enabled}
           value={t.min}
           onChange={e => onChange({ ...thresholds, [fieldMin]: { ...t, min: parseFloat(e.target.value) || 0 } })}
-          className="w-20 px-2 py-1.5 border rounded-lg text-center font-mono text-sm disabled:bg-slate-50 focus:ring-2 focus:outline-none"
+          className="w-20 px-2 py-1.5 border rounded-lg text-center tabular-nums text-sm disabled:bg-slate-50 focus:ring-2 focus:outline-none"
           style={{ '--tw-ring-color': BRAND_COLOR } as any}
         />
         <span className="text-slate-300">—</span>
@@ -61,7 +61,7 @@ function RangeRow({
           disabled={!t.enabled}
           value={t.max}
           onChange={e => onChange({ ...thresholds, [fieldMax]: { ...thresholds[fieldMax], max: parseFloat(e.target.value) || 0 } })}
-          className="w-20 px-2 py-1.5 border rounded-lg text-center font-mono text-sm disabled:bg-slate-50 focus:ring-2 focus:outline-none"
+          className="w-20 px-2 py-1.5 border rounded-lg text-center tabular-nums text-sm disabled:bg-slate-50 focus:ring-2 focus:outline-none"
           style={{ '--tw-ring-color': BRAND_COLOR } as any}
         />
       </div>
@@ -91,7 +91,7 @@ function ValueRow({
       </button>
       <div className="w-32 shrink-0">
         <p className="text-sm font-semibold text-slate-700">{label}</p>
-        {hint && <p className="text-[10px] text-slate-400">{hint}</p>}
+        {hint && <p className="text-xs text-slate-400">{hint}</p>}
       </div>
       <div className="flex items-center gap-2 text-sm">
         <input
@@ -100,7 +100,7 @@ function ValueRow({
           disabled={!t.enabled}
           value={t.value}
           onChange={e => onChange({ ...thresholds, [field]: { ...t, value: parseFloat(e.target.value) || 0 } })}
-          className="w-28 px-2 py-1.5 border rounded-lg text-center font-mono text-sm disabled:bg-slate-50 focus:ring-2 focus:outline-none"
+          className="w-28 px-2 py-1.5 border rounded-lg text-center tabular-nums text-sm disabled:bg-slate-50 focus:ring-2 focus:outline-none"
           style={{ '--tw-ring-color': BRAND_COLOR } as any}
         />
         <span className="text-slate-500 text-xs">{unit}</span>
@@ -179,7 +179,7 @@ function ProfileEditor({
 
       {/* Presets */}
       <div className="mb-6">
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">Suggested Presets</p>
+        <p className="text-xs font-black text-slate-400 mb-3">Suggested Presets</p>
         <div className="flex flex-wrap gap-2">
           {Object.keys(QC_PRESETS).map(name => (
             <button
@@ -221,7 +221,7 @@ function ProfileEditor({
       {/* Live preview */}
       {samples.length > 0 && (
         <div className="mt-8 p-5 bg-slate-50 rounded-xl border border-slate-100">
-          <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Live Preview — Current Samples</p>
+          <p className="text-xs font-black text-slate-400 mb-3">Live Preview — Current Samples</p>
           <div className="flex gap-6">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-emerald-500" />
@@ -255,8 +255,7 @@ function ProfileEditor({
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="px-6 py-2.5 text-white font-bold rounded-xl shadow-sm hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
-            style={{ backgroundColor: BRAND_COLOR }}
+            className="btn btn-primary"
           >
             <Save className="h-4 w-4" />
             {isSaving ? 'Saving…' : 'Save Profile'}
@@ -320,7 +319,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     >
       {icon}
       <span className="flex-1 truncate">{label}</span>
-      {badge && <span className="text-[10px] px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full font-bold">{badge}</span>}
+      {badge && <span className="text-xs px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full font-bold">{badge}</span>}
     </button>
   );
 
@@ -352,23 +351,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col">
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col">
       {/* Header */}
       <div className="border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <button
-            onClick={onClose}
-            className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors mr-2"
-          >
-            <ChevronRight className="h-4 w-4 rotate-180" />
-            Back
-          </button>
-          <div className="w-px h-6 bg-slate-200" />
+          <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ChevronRight className="h-5 w-5 rotate-180" />
+        </button>
           <div className="p-2 rounded-lg" style={{ backgroundColor: `${BRAND_COLOR}15` }}>
-            <Settings className="h-5 w-5" style={{ color: BRAND_COLOR }} />
+            <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><Settings className="h-5 w-5" /></span>
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-900">QC Settings & Administration</h1>
+            <h1 className="text-[20px] leading-6 font-medium text-slate-900">QC Settings & Administration</h1>
             <p className="text-xs text-slate-400">Configure quality thresholds for your data and lab groups</p>
           </div>
         </div>
@@ -380,12 +374,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="w-60 shrink-0 border-r border-slate-200 bg-slate-50/80 p-3 overflow-y-auto">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-3 pt-2 pb-3">Contexts</p>
+          <p className="text-xs font-black text-slate-400 px-3 pt-2 pb-3">Contexts</p>
           {navItem('personal', 'My Settings', <User className="h-4 w-4 shrink-0" />)}
 
           {userLabs.length > 0 && (
             <>
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-3 pt-5 pb-3">Lab Groups</p>
+              <p className="text-xs font-black text-slate-400 px-3 pt-5 pb-3">Lab Groups</p>
               {userLabs.map(lab =>
                 navItem(
                   lab.id,
@@ -414,7 +408,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               : <Users className="h-5 w-5 text-purple-500" />}
             <h2 className="text-xl font-bold text-slate-800">{contextLabel}</h2>
             {isReadOnly && (
-              <span className="text-[10px] px-2 py-1 bg-slate-100 text-slate-500 rounded-full font-bold uppercase tracking-wider">read-only</span>
+              <span className="text-xs px-2 py-1 bg-slate-100 text-slate-500 rounded-full font-bold">read-only</span>
             )}
           </div>
 

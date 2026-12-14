@@ -77,17 +77,17 @@ export const QCView: React.FC<QCViewProps> = ({ spectro, fluor, onBack }) => {
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
           <div>
             <h2 className="text-xl font-bold text-slate-900">{spectro.sampleName}</h2>
-            <p className="text-sm text-slate-500 uppercase font-bold tracking-tighter">Integrated QC Report</p>
+            <p className="text-sm text-slate-500 font-bold tracking-tighter">Integrated QC Report</p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-slate-50 p-4 rounded-xl">
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Absorbance</div>
-              <div className="text-lg font-mono font-bold">{stats.absVal.toFixed(2)} <span className="text-xs font-normal">{spectro.metadata.unit}</span></div>
+              <div className="text-xs text-slate-400 font-bold">Absorbance</div>
+              <div className="text-lg tabular-nums font-bold">{stats.absVal.toFixed(2)} <span className="text-xs font-normal">{spectro.metadata.unit}</span></div>
             </div>
             <div className="bg-purple-50 p-4 rounded-xl">
-              <div className="text-[10px] text-purple-400 font-bold uppercase">Fluorescence</div>
-              <div className="text-lg font-mono font-bold text-purple-700">{stats.fluorVal.toFixed(2)} <span className="text-xs font-normal">{fluor.metadata.unit}</span></div>
+              <div className="text-xs text-purple-400 font-bold">Fluorescence</div>
+              <div className="text-lg tabular-nums font-bold text-purple-700">{stats.fluorVal.toFixed(2)} <span className="text-xs font-normal">{fluor.metadata.unit}</span></div>
             </div>
           </div>
 
@@ -105,11 +105,11 @@ export const QCView: React.FC<QCViewProps> = ({ spectro, fluor, onBack }) => {
           <div className="pt-4 border-t border-slate-100 space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-slate-500">Delta (Abs - Fluor)</span>
-              <span className="font-mono font-medium text-slate-700">{stats.delta.toFixed(2)} {spectro.metadata.unit}</span>
+              <span className="tabular-nums font-medium text-slate-700">{stats.delta.toFixed(2)} {spectro.metadata.unit}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-slate-500">% Delta</span>
-              <span className={`font-mono font-bold ${stats.percentDelta > 20 ? 'text-red-600' : 'text-emerald-600'}`}>
+              <span className={`tabular-nums font-bold ${stats.percentDelta > 20 ? 'text-red-600' : 'text-emerald-600'}`}>
                 {stats.percentDelta.toFixed(1)}%
               </span>
             </div>

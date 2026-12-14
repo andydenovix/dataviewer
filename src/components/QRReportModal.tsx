@@ -183,7 +183,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 print:!static print:!block print:!bg-white print:!p-0 print:!z-auto print:!w-auto print:!h-auto print:!max-w-none print:!max-h-none print:!overflow-visible">
+    <div className="fixed inset-0 bg-surface-inverse/40 z-[100] flex items-center justify-center p-4 print:!static print:!block print:!bg-white print:!p-0 print:!z-auto print:!w-auto print:!h-auto print:!max-w-none print:!max-h-none print:!overflow-visible">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col md:flex-row max-h-[92vh] print:!max-h-none print:!shadow-none print:!block print:!w-full print:!border-none print:!overflow-visible print:!max-w-none print:!flex-none print:!h-auto print:!z-auto">
 
         {/* Left Side: QR Code */}
@@ -200,19 +200,17 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
 
           {/* Mode toggle */}
           <div className="mt-8 w-full">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">View mode</p>
-            <div className="flex rounded-xl border border-slate-200 overflow-hidden text-sm w-full">
+            <p className="text-xs font-black text-slate-400 mb-3">View mode</p>
+            <div className="segmented w-full">
               <button
                 onClick={() => setMode('summary')}
-                className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 font-bold transition-colors ${mode === 'summary' ? 'text-white' : 'text-slate-500 hover:bg-slate-100'}`}
-                style={mode === 'summary' ? { backgroundColor: BRAND_COLOR } : {}}
+                className="segment flex-1 inline-flex items-center justify-center gap-1.5" aria-pressed={mode === 'summary'}
               >
                 <List className="h-3.5 w-3.5" /> Summary
               </button>
               <button
                 onClick={() => setMode('planner')}
-                className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 font-bold transition-colors ${mode === 'planner' ? 'text-white' : 'text-slate-500 hover:bg-slate-100'}`}
-                style={mode === 'planner' ? { backgroundColor: BRAND_COLOR } : {}}
+                className="segment flex-1 inline-flex items-center justify-center gap-1.5" aria-pressed={mode === 'planner'}
               >
                 <LayoutGrid className="h-3.5 w-3.5" /> Plate Plan
               </button>
@@ -237,8 +235,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
               {mode === 'planner' && (
                 <button
                   onClick={exportPlannerCSV}
-                  className="flex items-center gap-2 px-3 py-2 text-sm font-bold rounded-lg border transition-colors"
-                  style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
+                  className="btn btn-soft"
                 >
                   <Download className="h-4 w-4" /> Export CSV
                 </button>
@@ -264,7 +261,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                   {mode === 'planner' ? 'Global defaults — override per-sample in the table' : 'Dilution Parameters'}
                 </div>
                 <div>
-                  <label className="block text-[10px] font-black uppercase text-blue-600 mb-1 print:text-gray-500">Target Conc C₂ ({unit})</label>
+                  <label className="block text-xs font-black text-blue-600 mb-1 print:text-gray-500">Target Conc C₂ ({unit})</label>
                   <input
                     type="number" placeholder="e.g. 10" value={targetConc}
                     onChange={e => setTargetConc(e.target.value)}
@@ -273,7 +270,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                   <div className="hidden print:block text-lg font-bold">{targetConc || '—'} {targetConc && unit}</div>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-black uppercase text-blue-600 mb-1 print:text-gray-500">Target Vol V₂ (µL)</label>
+                  <label className="block text-xs font-black text-blue-600 mb-1 print:text-gray-500">Target Vol V₂ (µL)</label>
                   <input
                     type="number" placeholder="e.g. 50" value={targetVol}
                     onChange={e => setTargetVol(e.target.value)}
@@ -283,7 +280,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                 </div>
                 {mode === 'planner' && (
                   <div className="print:hidden">
-                    <label className="block text-[10px] font-black uppercase text-blue-600 mb-1">Plate format</label>
+                    <label className="block text-xs font-black text-blue-600 mb-1">Plate format</label>
                     <select
                       value={plateFormat}
                       onChange={e => setPlateFormat(e.target.value as PlateFormat)}
@@ -302,7 +299,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
           {/* ── Summary mode ─────────────────────────────────────────────────── */}
           {mode === 'summary' && (
             <div className="flex-1 overflow-y-auto px-8 pb-8 print:!overflow-visible space-y-3">
-              <h3 className="text-[10px] font-black uppercase text-slate-400 tracking-wider print:text-black">
+              <h3 className="text-xs font-black text-slate-400 print:text-black">
                 {dilutionResults ? 'Dilution Plan' : 'Report Details'}
               </h3>
 
@@ -313,11 +310,11 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                     <span className="text-red-500 text-xs font-medium">{res.error}</span>
                   ) : (
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="bg-emerald-50 text-emerald-700 px-2 py-1 rounded font-mono print:bg-transparent print:p-0 print:text-black">
+                      <span className="bg-emerald-50 text-emerald-700 px-2 py-1 rounded tabular-nums print:bg-transparent print:p-0 print:text-black">
                         Stock: <b>{res.v1}µL</b>
                       </span>
                       <span className="text-slate-300">+</span>
-                      <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded font-mono print:bg-transparent print:p-0 print:text-black">
+                      <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded tabular-nums print:bg-transparent print:p-0 print:text-black">
                         Buffer: <b>{res.vDil}µL</b>
                       </span>
                     </div>
@@ -326,7 +323,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
               )) : samples.map(s => (
                 <div key={s.id} className="flex justify-between p-3 bg-slate-50 border border-transparent rounded-xl text-sm print:border-b print:border-gray-200 print:bg-white print:rounded-none print:px-0">
                   <span className="font-medium text-slate-600 print:text-black">{s.sampleName}</span>
-                  <span className="font-mono font-bold text-slate-800 print:text-black">
+                  <span className="tabular-nums font-bold text-slate-800 print:text-black">
                     {s.concentration?.toFixed(1)} {s.metadata?.unit}
                   </span>
                 </div>
@@ -364,18 +361,18 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                 <table className="w-full text-sm border-collapse">
                   <thead>
                     <tr className="border-b-2 border-slate-200 text-left">
-                      <th className="py-2 pr-3 text-[10px] font-black uppercase tracking-wide text-slate-400 w-16">Well</th>
-                      <th className="py-2 pr-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Sample</th>
-                      <th className="py-2 pr-3 text-[10px] font-black uppercase tracking-wide text-slate-400 text-right">C₁ ({unit})</th>
-                      <th className="py-2 pr-3 text-[10px] font-black uppercase tracking-wide text-slate-400 text-right print:hidden">
+                      <th className="py-2 pr-3 text-xs font-black text-slate-400 w-16">Well</th>
+                      <th className="py-2 pr-3 text-xs font-black text-slate-400">Sample</th>
+                      <th className="py-2 pr-3 text-xs font-black text-slate-400 text-right">C₁ ({unit})</th>
+                      <th className="py-2 pr-3 text-xs font-black text-slate-400 text-right print:hidden">
                         Override C₂
                       </th>
-                      <th className="py-2 pr-3 text-[10px] font-black uppercase tracking-wide text-slate-400 text-right print:hidden">
+                      <th className="py-2 pr-3 text-xs font-black text-slate-400 text-right print:hidden">
                         Override V₂
                       </th>
-                      <th className="py-2 pr-3 text-[10px] font-black uppercase tracking-wide text-slate-400 text-right">V₁ Source (µL)</th>
-                      <th className="py-2 pr-3 text-[10px] font-black uppercase tracking-wide text-slate-400 text-right">Vd Diluent (µL)</th>
-                      <th className="py-2 text-[10px] font-black uppercase tracking-wide text-slate-400 text-center">Status</th>
+                      <th className="py-2 pr-3 text-xs font-black text-slate-400 text-right">V₁ Source (µL)</th>
+                      <th className="py-2 pr-3 text-xs font-black text-slate-400 text-right">Vd Diluent (µL)</th>
+                      <th className="py-2 text-xs font-black text-slate-400 text-center">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -385,10 +382,10 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                       return (
                         <tr key={sampleKey} className={`border-b border-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}`}>
                           <td className="py-2 pr-3">
-                            <span className="inline-block px-2 py-0.5 bg-slate-100 rounded text-xs font-mono font-bold text-slate-600">{row.well}</span>
+                            <span className="inline-block px-2 py-0.5 bg-slate-100 rounded text-xs tabular-nums font-bold text-slate-600">{row.well}</span>
                           </td>
                           <td className="py-2 pr-3 font-medium text-slate-800 max-w-[160px] truncate">{row.name}</td>
-                          <td className="py-2 pr-3 text-right font-mono text-slate-600">
+                          <td className="py-2 pr-3 text-right tabular-nums text-slate-600">
                             {row.c1 > 0 ? row.c1.toFixed(2) : <span className="text-slate-300">—</span>}
                           </td>
                           {/* Per-sample override inputs — hidden in print */}
@@ -398,7 +395,7 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                               value={ov?.c2 ?? ''}
                               onChange={e => setOverride(sampleKey, 'c2', e.target.value)}
                               placeholder={targetConc || '—'}
-                              className="w-20 px-2 py-1 border border-slate-200 rounded text-xs text-right font-mono outline-none focus:ring-1 focus:ring-blue-400 bg-white"
+                              className="w-20 px-2 py-1 border border-slate-200 rounded text-xs text-right tabular-nums outline-none focus:ring-1 focus:ring-blue-400 bg-white"
                             />
                           </td>
                           <td className="py-1.5 pr-3 print:hidden">
@@ -407,15 +404,15 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                               value={ov?.v2 ?? ''}
                               onChange={e => setOverride(sampleKey, 'v2', e.target.value)}
                               placeholder={targetVol || '—'}
-                              className="w-20 px-2 py-1 border border-slate-200 rounded text-xs text-right font-mono outline-none focus:ring-1 focus:ring-blue-400 bg-white"
+                              className="w-20 px-2 py-1 border border-slate-200 rounded text-xs text-right tabular-nums outline-none focus:ring-1 focus:ring-blue-400 bg-white"
                             />
                           </td>
-                          <td className="py-2 pr-3 text-right font-mono font-bold">
+                          <td className="py-2 pr-3 text-right tabular-nums font-bold">
                             {row.v1 != null
                               ? <span className="text-emerald-700">{row.v1.toFixed(2)}</span>
                               : <span className="text-slate-300">—</span>}
                           </td>
-                          <td className="py-2 pr-3 text-right font-mono font-bold">
+                          <td className="py-2 pr-3 text-right tabular-nums font-bold">
                             {row.vd != null
                               ? <span className="text-blue-700">{row.vd.toFixed(2)}</span>
                               : <span className="text-slate-300">—</span>}
@@ -423,9 +420,9 @@ export const QRReportModal: React.FC<QRReportModalProps> = ({ samples, onClose, 
                           <td className="py-2 text-center">
                             {row.status === 'ok'           && <CheckCircle    className="h-4 w-4 text-emerald-500 mx-auto" />}
                             {row.status === 'warn-low-vol' && <AlertTriangle  className="h-4 w-4 text-amber-500 mx-auto" />}
-                            {row.status === 'too-dilute'   && <span className="text-[10px] font-bold text-red-500">C₁≤C₂</span>}
-                            {row.status === 'no-stock'     && <span className="text-[10px] font-bold text-red-500">No C₁</span>}
-                            {row.status === 'incomplete'   && <span className="text-[10px] text-slate-300">—</span>}
+                            {row.status === 'too-dilute'   && <span className="text-xs font-bold text-red-500">C₁≤C₂</span>}
+                            {row.status === 'no-stock'     && <span className="text-xs font-bold text-red-500">No C₁</span>}
+                            {row.status === 'incomplete'   && <span className="text-xs text-slate-300">—</span>}
                           </td>
                         </tr>
                       );

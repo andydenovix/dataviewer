@@ -103,7 +103,7 @@ export const ReplicateManager: React.FC<ReplicateManagerProps> = ({ samples, onC
 
           {recommendations.length > 0 && searchTerm === '' && (
             <div className="mb-6">
-              <h4 className="text-xs font-bold text-blue-600 uppercase mb-2 flex items-center gap-1">
+              <h4 className="text-xs font-bold text-blue-600 mb-2 flex items-center gap-1">
                 <Info className="h-3 w-3" /> Smart Recommendations
               </h4>
               <div className="space-y-2">
@@ -121,7 +121,7 @@ export const ReplicateManager: React.FC<ReplicateManagerProps> = ({ samples, onC
           )}
 
           <div className="flex-1 overflow-y-auto space-y-1">
-            <h4 className="text-xs font-bold text-slate-400 uppercase mb-2">Available Samples</h4>
+            <h4 className="text-xs font-bold text-slate-400 mb-2">Available Samples</h4>
             {availableSamples.map(s => (
               <div 
                 key={s.id}
@@ -146,7 +146,7 @@ export const ReplicateManager: React.FC<ReplicateManagerProps> = ({ samples, onC
             if (sample) addToBucket(sample);
           }}
         >
-          <h4 className="text-xs font-bold text-slate-400 uppercase mb-4">Replicate Bucket</h4>
+          <h4 className="text-xs font-bold text-slate-400 mb-4">Replicate Bucket</h4>
           
           <div className="flex-1 border-2 border-dashed border-slate-200 rounded-lg flex flex-col overflow-hidden bg-white">
             {bucket.length === 0 ? (
@@ -168,12 +168,12 @@ export const ReplicateManager: React.FC<ReplicateManagerProps> = ({ samples, onC
               <div className="p-4 bg-white border-t space-y-3">
                 <div className="grid grid-cols-3 text-center gap-2">
                   <div className="bg-slate-50 p-2 rounded">
-                    <div className="text-[10px] text-slate-400 uppercase">Mean</div>
-                    <div className="font-mono font-bold">{(bucket.map(s => s.concentration || 0).reduce((a, b) => a + b) / bucket.length).toFixed(2)}</div>
+                    <div className="text-xs text-slate-400">Mean</div>
+                    <div className="tabular-nums font-bold">{(bucket.map(s => s.concentration || 0).reduce((a, b) => a + b) / bucket.length).toFixed(2)}</div>
                   </div>
                   <div className="bg-slate-50 p-2 rounded">
-                    <div className="text-[10px] text-slate-400 uppercase">%CV</div>
-                    <div className="font-mono font-bold text-blue-600">{calculateStats(bucket.map(s => s.concentration || 0))?.cv.toFixed(1)}%</div>
+                    <div className="text-xs text-slate-400">%CV</div>
+                    <div className="tabular-nums font-bold text-blue-600">{calculateStats(bucket.map(s => s.concentration || 0))?.cv.toFixed(1)}%</div>
                   </div>
                 </div>
                 <button 

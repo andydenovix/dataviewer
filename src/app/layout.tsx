@@ -1,21 +1,18 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Roboto } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/AuthContext";
 import { Navbar } from "@/components/Navbar";
+import { HubProvider } from "@/lib/HubContext";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+// CellDrop v2 type: Roboto (variable, so the design's 600 "SemiBold" renders true).
+const roboto = Roboto({
+  variable: "--font-roboto",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "SpectroVault | DeNovix Data Management",
+  title: "Data Vault | DeNovix",
   description: "Streamlined storage and visualization for lab spectrophotometry data.",
 };
 
@@ -27,12 +24,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className="h-full antialiased"
+      className={`h-full antialiased ${roboto.variable}`}
     >
-      <body className="min-h-full flex flex-col font-sans">
+      <body className="min-h-full flex flex-col font-sans bg-surface-bg text-slate-900">
         <AuthProvider>
-          <Navbar />
-          {children}
+          <HubProvider>
+            <Navbar />
+            {children}
+          </HubProvider>
         </AuthProvider>
       </body>
     </html>

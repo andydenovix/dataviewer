@@ -231,7 +231,7 @@ export const LeveyJenningsChart: React.FC<LeveyJenningsChartProps> = ({ samples,
       ];
 
       const shapes = [
-        { type: 'line', x0: xs[0], x1: xs[xs.length-1], y0: mean,          y1: mean,          line: { color: '#3368c6', width: 2, dash: 'solid' }  },
+        { type: 'line', x0: xs[0], x1: xs[xs.length-1], y0: mean,          y1: mean,          line: { color: '#0D47A1', width: 2, dash: 'solid' }  },
         { type: 'line', x0: xs[0], x1: xs[xs.length-1], y0: mean + sd,     y1: mean + sd,     line: { color: '#10b981', width: 1, dash: 'dash'  }  },
         { type: 'line', x0: xs[0], x1: xs[xs.length-1], y0: mean - sd,     y1: mean - sd,     line: { color: '#10b981', width: 1, dash: 'dash'  }  },
         { type: 'line', x0: xs[0], x1: xs[xs.length-1], y0: mean + 2 * sd, y1: mean + 2 * sd, line: { color: '#f59e0b', width: 1, dash: 'dash'  }  },
@@ -280,24 +280,20 @@ export const LeveyJenningsChart: React.FC<LeveyJenningsChartProps> = ({ samples,
   }, [violations]);
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col">
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col">
       {/* Header */}
-      <div className="border-b border-slate-200 px-6 py-4 flex flex-wrap items-center gap-3 shrink-0">
-        <button
-          onClick={onClose}
-          className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Dashboard
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center gap-3 shrink-0">
+        <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="w-px h-5 bg-slate-200" />
-        <Activity className="h-5 w-5" style={{ color: BRAND_COLOR }} />
-        <h1 className="text-base font-bold text-slate-900 mr-auto">Levey-Jennings Run Control Chart</h1>
+        <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><Activity className="h-5 w-5" /></span>
+        <h1 className="text-[20px] leading-6 font-medium text-slate-900 mr-auto">Levey-Jennings Run Control Chart</h1>
 
         {/* Metric selector */}
         <select
           value={metric}
           onChange={e => setMetric(e.target.value as MetricKey)}
-          className="px-3 py-1.5 border rounded-lg text-sm bg-white outline-none font-medium"
+          className="field h-10 w-auto text-sm"
         >
           {METRICS.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
         </select>
@@ -311,7 +307,7 @@ export const LeveyJenningsChart: React.FC<LeveyJenningsChartProps> = ({ samples,
             placeholder="Filter by name…"
             className="pl-3 pr-3 py-1.5 border rounded-lg text-sm outline-none w-44"
           />
-          <span className="absolute right-3 text-[10px] font-bold text-slate-400 pointer-events-none">FILTER</span>
+          <span className="absolute right-3 text-xs font-bold text-slate-400 pointer-events-none">FILTER</span>
         </div>
 
         {/* Pass/Fail badge */}
@@ -344,8 +340,8 @@ export const LeveyJenningsChart: React.FC<LeveyJenningsChartProps> = ({ samples,
                 { label: 'Reject',  value: String(rejects.length), alert: rejects.length > 0 },
               ].map(({ label, value, alert }) => (
                 <div key={label} className="text-center">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</p>
-                  <p className={`text-lg font-black font-mono ${alert ? 'text-amber-600' : 'text-slate-900'}`}>{value}</p>
+                  <p className="text-xs font-black text-slate-400">{label}</p>
+                  <p className={`text-lg font-black tabular-nums ${alert ? 'text-amber-600' : 'text-slate-900'}`}>{value}</p>
                 </div>
               ))}
             </div>
@@ -374,7 +370,7 @@ export const LeveyJenningsChart: React.FC<LeveyJenningsChartProps> = ({ samples,
           {n > 0 && (
             <div className="border-t border-slate-100 px-6 py-2 flex flex-wrap gap-4 text-[11px] font-medium text-slate-500 shrink-0 bg-white">
               {[
-                { color: '#3368c6', label: 'Mean' },
+                { color: '#0D47A1', label: 'Mean' },
                 { color: '#10b981', label: '±1 SD' },
                 { color: '#f59e0b', label: '±2 SD' },
                 { color: '#ef4444', label: '±3 SD' },
@@ -398,7 +394,7 @@ export const LeveyJenningsChart: React.FC<LeveyJenningsChartProps> = ({ samples,
         {sidebarViolations.length > 0 && (
           <div className="w-72 border-l border-slate-200 flex flex-col shrink-0 bg-white">
             <div className="px-4 py-3 border-b border-slate-100">
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Westgard Violations</p>
+              <p className="text-xs font-black text-slate-400">Westgard Violations</p>
             </div>
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
               {sidebarViolations.map((v, i) => {
@@ -406,14 +402,14 @@ export const LeveyJenningsChart: React.FC<LeveyJenningsChartProps> = ({ samples,
                 return (
                   <div key={i} className={`px-4 py-3 ${v.severity === 'reject' ? 'bg-red-50/60' : 'bg-amber-50/60'}`}>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-black ${
                         v.severity === 'reject'
                           ? 'bg-red-100 text-red-700'
                           : 'bg-amber-100 text-amber-700'
                       }`}>
                         {v.label}
                       </span>
-                      <span className={`text-[10px] font-bold uppercase ${
+                      <span className={`text-xs font-bold ${
                         v.severity === 'reject' ? 'text-red-500' : 'text-amber-500'
                       }`}>
                         {v.severity}

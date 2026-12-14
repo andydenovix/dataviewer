@@ -73,19 +73,18 @@ export function IngestKeysPanel({ userId, labs, protocols, onClose }: Props) {
   const protocolName = (id?: string | null) => protocols.find(p => p.id === id)?.name;
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col">
-      <div className="border-b border-slate-200 px-6 py-4 flex items-center gap-3 shrink-0">
-        <button onClick={onClose} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Back
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col">
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center gap-3 shrink-0">
+        <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="w-px h-5 bg-slate-200" />
-        <KeyRound className="h-5 w-5" style={{ color: BRAND_COLOR }} />
-        <h1 className="text-base font-bold text-slate-900 mr-auto">Instrument API keys</h1>
+        <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><KeyRound className="h-5 w-5" /></span>
+        <h1 className="text-[20px] leading-6 font-medium text-slate-900 mr-auto">Instrument API keys</h1>
         <p className="text-xs text-slate-400 hidden sm:block">Let instruments, scripts and sync jobs send results straight into Data Vault</p>
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto p-8 space-y-10">
+        <div className="max-w-3xl mx-auto my-4 sm:my-6 p-6 sm:p-8 space-y-10 v2-card">
 
           {newKey && (
             <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-3">
@@ -108,7 +107,7 @@ export function IngestKeysPanel({ userId, labs, protocols, onClose }: Props) {
           )}
 
           <section>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">New key</label>
+            <label className="block text-xs font-black text-slate-400 mb-4">New key</label>
             <div className="grid sm:grid-cols-3 gap-3">
               <div className="sm:col-span-3">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Name *</label>
@@ -139,8 +138,7 @@ export function IngestKeysPanel({ userId, labs, protocols, onClose }: Props) {
                 <button
                   onClick={handleCreate}
                   disabled={!name.trim() || creating}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-50"
-                  style={{ backgroundColor: BRAND_COLOR }}
+                  className="btn btn-primary w-full"
                 >
                   <Plus className="h-4 w-4" /> {creating ? 'Creating…' : 'Create key'}
                 </button>
@@ -153,7 +151,7 @@ export function IngestKeysPanel({ userId, labs, protocols, onClose }: Props) {
           </section>
 
           <section>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">Your keys</label>
+            <label className="block text-xs font-black text-slate-400 mb-4">Your keys</label>
             {sortedKeys.length === 0 ? (
               <p className="text-sm text-slate-400">No keys yet.</p>
             ) : (

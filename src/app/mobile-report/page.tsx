@@ -58,8 +58,8 @@ function RatioBadge({ label, value }: { label: string; value: number | undefined
   const ok = value >= 1.7 && value <= 2.1;
   return (
     <div className={`flex flex-col items-center px-3 py-1.5 rounded-lg ${ok ? 'bg-emerald-50' : 'bg-amber-50'}`}>
-      <span className={`text-[10px] font-black uppercase tracking-wider ${ok ? 'text-emerald-500' : 'text-amber-500'}`}>{label}</span>
-      <span className={`text-base font-mono font-bold ${ok ? 'text-emerald-700' : 'text-amber-700'}`}>{value.toFixed(2)}</span>
+      <span className={`text-xs font-black ${ok ? 'text-emerald-500' : 'text-amber-500'}`}>{label}</span>
+      <span className={`text-base tabular-nums font-bold ${ok ? 'text-emerald-700' : 'text-amber-700'}`}>{value.toFixed(2)}</span>
     </div>
   );
 }
@@ -79,10 +79,10 @@ function SampleCard({
       {/* Card header */}
       <div className="px-4 pt-4 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2 mb-0.5">
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+          <span className="text-xs font-black text-slate-400">
             Sample {index + 1}
           </span>
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
             sample.type === 'cell'
               ? 'bg-purple-100 text-purple-600'
               : 'bg-blue-100 text-blue-600'
@@ -99,7 +99,7 @@ function SampleCard({
           <>
             {/* Concentration — primary metric */}
             <div className="flex items-baseline gap-2 mb-3">
-              <span className="text-3xl font-black font-mono text-slate-900">
+              <span className="text-3xl font-black tabular-nums text-slate-900">
                 {sample.c != null ? sample.c.toFixed(2) : '—'}
               </span>
               <span className="text-sm font-bold text-slate-400">{sample.u || 'ng/µL'}</span>
@@ -118,7 +118,7 @@ function SampleCard({
             {/* Total cells */}
             {sample.t != null && (
               <div className="flex items-baseline gap-2 mb-2">
-                <span className="text-2xl font-black font-mono text-slate-900">
+                <span className="text-2xl font-black tabular-nums text-slate-900">
                   {sample.t.toLocaleString()}
                 </span>
                 <span className="text-sm font-bold text-slate-400">cells/mL</span>
@@ -128,14 +128,14 @@ function SampleCard({
             <div className="flex gap-2">
               {sample.v != null && (
                 <div className={`flex flex-col items-center px-3 py-1.5 rounded-lg ${sample.v >= 80 ? 'bg-emerald-50' : 'bg-amber-50'}`}>
-                  <span className={`text-[10px] font-black uppercase tracking-wider ${sample.v >= 80 ? 'text-emerald-500' : 'text-amber-500'}`}>Viability</span>
-                  <span className={`text-base font-mono font-bold ${sample.v >= 80 ? 'text-emerald-700' : 'text-amber-700'}`}>{sample.v.toFixed(1)}%</span>
+                  <span className={`text-xs font-black ${sample.v >= 80 ? 'text-emerald-500' : 'text-amber-500'}`}>Viability</span>
+                  <span className={`text-base tabular-nums font-bold ${sample.v >= 80 ? 'text-emerald-700' : 'text-amber-700'}`}>{sample.v.toFixed(1)}%</span>
                 </div>
               )}
               {sample.d != null && (
                 <div className="flex flex-col items-center px-3 py-1.5 rounded-lg bg-slate-50">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Mean Dia.</span>
-                  <span className="text-base font-mono font-bold text-slate-700">{sample.d.toFixed(1)} µm</span>
+                  <span className="text-xs font-black text-slate-400">Mean Dia.</span>
+                  <span className="text-base tabular-nums font-bold text-slate-700">{sample.d.toFixed(1)} µm</span>
                 </div>
               )}
             </div>
@@ -152,20 +152,20 @@ function SampleCard({
             </p>
           ) : (
             <>
-              <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 mb-2">Dilution Plan</p>
+              <p className="text-xs font-black text-emerald-600 mb-2">Dilution Plan</p>
               <div className="flex gap-2">
                 <div className="flex-1 flex items-center justify-between bg-white rounded-lg px-3 py-2">
                   <div>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">Stock</p>
-                    <p className="text-lg font-black font-mono text-slate-900">{dilution.v1} <span className="text-xs font-normal text-slate-500">µL</span></p>
+                    <p className="text-xs text-slate-400 font-bold">Stock</p>
+                    <p className="text-lg font-black tabular-nums text-slate-900">{dilution.v1} <span className="text-xs font-normal text-slate-500">µL</span></p>
                   </div>
                   <CopyButton value={`${dilution.v1} µL`} />
                 </div>
                 <div className="flex items-center text-slate-300 font-bold text-lg">+</div>
                 <div className="flex-1 flex items-center justify-between bg-white rounded-lg px-3 py-2">
                   <div>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">Buffer</p>
-                    <p className="text-lg font-black font-mono text-slate-900">{dilution.vDil} <span className="text-xs font-normal text-slate-500">µL</span></p>
+                    <p className="text-xs text-slate-400 font-bold">Buffer</p>
+                    <p className="text-lg font-black tabular-nums text-slate-900">{dilution.vDil} <span className="text-xs font-normal text-slate-500">µL</span></p>
                   </div>
                   <CopyButton value={`${dilution.vDil} µL`} />
                 </div>
@@ -264,7 +264,7 @@ function MobileReportContent() {
         <div className="px-4 pt-4 pb-3">
           <div className="flex items-center gap-2 mb-1">
             <Beaker className="h-4 w-4 text-white/70" />
-            <span className="text-xs font-bold text-white/70 uppercase tracking-widest">DeNovix Data Vault</span>
+            <span className="text-xs font-bold text-white/70">DeNovix Data Vault</span>
           </div>
           <h1 className="text-xl font-black text-white">Lab Report</h1>
           <p className="text-xs text-white/60 mt-0.5">{generatedAt}</p>
@@ -305,12 +305,12 @@ function MobileReportContent() {
               <div className="flex items-center gap-2">
                 <Calculator className="h-4 w-4" style={{ color: BRAND_COLOR }} />
                 <span className="font-bold text-slate-800 text-sm">Dilution Planner</span>
-                <span className="text-[10px] text-slate-400 font-mono">C₁V₁ = C₂V₂</span>
+                <span className="text-xs text-slate-400 tabular-nums">C₁V₁ = C₂V₂</span>
               </div>
             </div>
             <div className="px-4 py-4 grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: BRAND_COLOR }}>
+                <label className="block text-xs font-black mb-1.5" style={{ color: BRAND_COLOR }}>
                   Target Conc (C₂)
                 </label>
                 <div className="relative">
@@ -318,7 +318,7 @@ function MobileReportContent() {
                     type="number"
                     inputMode="decimal"
                     placeholder="e.g. 10"
-                    className="w-full px-3 py-3 rounded-xl border border-slate-200 text-base font-mono font-bold focus:ring-2 outline-none bg-slate-50"
+                    className="w-full px-3 py-3 rounded-xl border border-slate-200 text-base tabular-nums font-bold focus:ring-2 outline-none bg-slate-50"
                     style={{ '--tw-ring-color': BRAND_COLOR } as any}
                     value={targetConc}
                     onChange={e => setTargetConc(e.target.value)}
@@ -326,14 +326,14 @@ function MobileReportContent() {
                 </div>
               </div>
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: BRAND_COLOR }}>
+                <label className="block text-xs font-black mb-1.5" style={{ color: BRAND_COLOR }}>
                   Target Vol (V₂) µL
                 </label>
                 <input
                   type="number"
                   inputMode="decimal"
                   placeholder="e.g. 50"
-                  className="w-full px-3 py-3 rounded-xl border border-slate-200 text-base font-mono font-bold focus:ring-2 outline-none bg-slate-50"
+                  className="w-full px-3 py-3 rounded-xl border border-slate-200 text-base tabular-nums font-bold focus:ring-2 outline-none bg-slate-50"
                   style={{ '--tw-ring-color': BRAND_COLOR } as any}
                   value={targetVol}
                   onChange={e => setTargetVol(e.target.value)}

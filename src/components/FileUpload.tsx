@@ -8,8 +8,7 @@ import { parseFile } from '../lib/parsers';
 import { buildSampleFromRow, isValidRow } from '../lib/sampleBuilder';
 import { useAuth } from '../lib/AuthContext';
 import { useProtocols } from '@/hooks/useProtocols';
-import { BRAND_COLOR } from '../lib/constants';
-import { FlaskConical, FolderSync, KeyRound } from 'lucide-react';
+import { FolderSync, KeyRound, Loader2, UploadCloud } from 'lucide-react';
 import { useLabs } from '@/hooks/useLabs';
 import { CloudFoldersPanel } from './CloudFoldersPanel';
 import { IngestKeysPanel } from './IngestKeysPanel';
@@ -155,14 +154,15 @@ export const FileUpload: React.FC = () => {
   const activeProtocol = protocols.find(p => p.id === selectedProtocolId);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {protocols.length > 0 && (
-        <div className="flex items-center gap-2">
-          <FlaskConical className="h-4 w-4 shrink-0 text-slate-400" />
+        <div>
+          <label className="field-label" htmlFor="upload-protocol">Protocol</label>
           <select
+            id="upload-protocol"
             value={selectedProtocolId}
             onChange={e => setSelectedProtocolId(e.target.value)}
-            className="flex-1 px-3 py-1.5 border rounded-lg text-sm bg-white outline-none font-medium"
+            className="field"
           >
             <option value="">No protocol</option>
             {protocols.map(p => (
@@ -172,46 +172,45 @@ export const FileUpload: React.FC = () => {
         </div>
       )}
       {activeProtocol?.operatorNotes && (
-        <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
-          <span className="font-bold">Protocol note: </span>{activeProtocol.operatorNotes}
+        <div className="px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+          <span className="font-medium">Protocol note: </span>{activeProtocol.operatorNotes}
         </div>
       )}
       <div
-        className={`p-8 border-2 border-dashed rounded-xl transition-all text-center ${
-          isDragging
-            ? 'border-blue-400 bg-blue-100 scale-[1.01]'
-            : 'border-blue-200 bg-blue-50/50 hover:bg-blue-50'
+        className={`rounded-2xl border border-dashed transition-colors text-center ${
+          isDragging ? 'border-brand bg-brand-soft' : 'border-slate-300 bg-slate-50 hover:bg-brand-soft/60 hover:border-blue-300'
         }`}
         onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsDragging(false); }}
         onDrop={handleDrop}
       >
-        <label className="cursor-pointer block">
-          <div className="space-y-2 pointer-events-none">
-            <div className="text-lg font-medium" style={{ color: BRAND_COLOR }}>
-              {uploading ? 'Processing Data…' : isDragging ? 'Drop to upload' : 'Upload Data'}
-            </div>
-            <p className="text-sm" style={{ color: BRAND_COLOR, opacity: 0.7 }}>
-              Drag & drop or click to upload .csv, .xls, .xlsx or images
-            </p>
-          </div>
+        <label className="cursor-pointer flex flex-col items-center gap-2 px-5 py-6">
+          <span className="h-11 w-11 rounded-full bg-white border border-slate-200 flex items-center justify-center text-brand pointer-events-none">
+            {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
+          </span>
+          <span className="text-[17px] font-medium text-slate-900 pointer-events-none">
+            {uploading ? 'Processing data…' : isDragging ? 'Drop to upload' : 'Upload data'}
+          </span>
+          <span className="text-sm text-slate-500 pointer-events-none">
+            Drag and drop, or click to choose .csv, .xls, .xlsx or images
+          </span>
           <input type="file" className="hidden" accept=".csv,.xls,.xlsx,image/*" multiple onChange={handleFileChange} disabled={uploading} />
         </label>
       </div>
       {user && (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500">
-          <span>Or import automatically:</span>
-          <button type="button" onClick={() => setAutoImportPanel('google')} className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: BRAND_COLOR }}>
-            <FolderSync className="h-3.5 w-3.5" /> Google Drive folder
-          </button>
-          <span className="text-slate-300">·</span>
-          <button type="button" onClick={() => setAutoImportPanel('microsoft')} className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: BRAND_COLOR }}>
-            <FolderSync className="h-3.5 w-3.5" /> OneDrive / SharePoint folder
-          </button>
-          <span className="text-slate-300">·</span>
-          <button type="button" onClick={() => setAutoImportPanel('keys')} className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: BRAND_COLOR }}>
-            <KeyRound className="h-3.5 w-3.5" /> Instrument API key
-          </button>
+        <div>
+          <p className="text-sm text-slate-500 mb-2">Or import automatically</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setAutoImportPanel('google')} className="chip">
+              <FolderSync className="h-4 w-4 text-brand" /> Google Drive
+            </button>
+            <button type="button" onClick={() => setAutoImportPanel('microsoft')} className="chip">
+              <FolderSync className="h-4 w-4 text-brand" /> OneDrive / SharePoint
+            </button>
+            <button type="button" onClick={() => setAutoImportPanel('keys')} className="chip">
+              <KeyRound className="h-4 w-4 text-brand" /> Instrument API key
+            </button>
+          </div>
         </div>
       )}
       {(autoImportPanel === 'google' || autoImportPanel === 'microsoft') && user && (

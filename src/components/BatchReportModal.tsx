@@ -187,21 +187,19 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
   const reportDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col print:static print:block">
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col print:static print:block">
       {/* Header — hidden during print */}
       <div className="shrink-0 print:hidden">
         {/* Nav row */}
-        <div className="border-b border-slate-100 px-6 py-3 flex items-center gap-3">
-          <button onClick={onClose} className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors">
-            <ArrowLeft className="h-4 w-4" /> Back to Dashboard
-          </button>
-          <div className="w-px h-5 bg-slate-200" />
-          <Printer className="h-5 w-5" style={{ color: BRAND_COLOR }} />
-          <h1 className="text-base font-bold text-slate-900 mr-auto">Batch QC Summary Report</h1>
+        <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center gap-3 shrink-0">
+          <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+          <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><Printer className="h-5 w-5" /></span>
+          <h1 className="text-[20px] leading-6 font-medium text-slate-900 mr-auto">Batch QC Summary Report</h1>
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold text-white transition-colors"
-            style={{ backgroundColor: BRAND_COLOR }}
+            className="btn btn-primary"
           >
             <Printer className="h-4 w-4" /> Print / Save PDF
           </button>
@@ -210,12 +208,12 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
         {/* Controls row */}
         <div className="border-b border-slate-200 px-6 py-3 flex flex-wrap items-center gap-3">
           {/* Time range */}
-          <div className="flex rounded-lg border overflow-hidden text-sm">
+          <div className="segmented">
             {(['today', '7d', '30d', 'all', 'custom'] as TimeRange[]).map(r => (
               <button
                 key={r}
                 onClick={() => setTimeRange(r)}
-                className={`px-3 py-1.5 font-medium transition-colors ${timeRange === r ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+                className="segment px-3.5" aria-pressed={timeRange === r}
               >
                 {r === 'all' ? 'All time' : r === 'today' ? 'Today' : r === 'custom' ? 'Custom' : `Last ${r}`}
               </button>
@@ -265,7 +263,7 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
             <select
               value={filterProtocol}
               onChange={e => setFilterProtocol(e.target.value)}
-              className="px-3 py-1.5 border rounded-lg text-sm bg-white outline-none"
+              className="field h-10 w-auto text-sm"
             >
               <option value="">All protocols</option>
               {protocols.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -275,8 +273,7 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
           <button
             onClick={generateAISummary}
             disabled={aiLoading || stats.total === 0}
-            className="flex items-center gap-2 px-4 py-1.5 border rounded-lg text-sm font-bold transition-colors disabled:opacity-50"
-            style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
+            className="btn btn-soft"
           >
             {aiLoading ? <Loader className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             AI Summary
@@ -311,7 +308,7 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
             ].map(({ label, value, color }) => (
               <div key={label} className="border border-slate-200 rounded-xl p-4 text-center">
                 <p className={`text-3xl font-black ${color}`}>{value}</p>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mt-1">{label}</p>
+                <p className="text-xs font-semibold text-slate-400 mt-1">{label}</p>
               </div>
             ))}
           </div>
@@ -324,8 +321,8 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
               { label: 'Avg 260/230',       value: fmt(stats.avg230,  3), unit: ''      },
             ].map(({ label, value, unit }) => (
               <div key={label} className="bg-slate-50 rounded-xl p-4">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">{label}</p>
-                <p className="text-2xl font-black font-mono text-slate-900">{value} <span className="text-sm font-normal text-slate-400">{unit}</span></p>
+                <p className="text-xs font-black text-slate-400 mb-1">{label}</p>
+                <p className="text-2xl font-black tabular-nums text-slate-900">{value} <span className="text-sm font-normal text-slate-400">{unit}</span></p>
               </div>
             ))}
           </div>
@@ -335,7 +332,7 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
             <div className={`mb-8 p-5 rounded-xl border ${aiError ? 'border-red-200 bg-red-50' : 'border-blue-100 bg-blue-50/60'}`}>
               <div className="flex items-center gap-2 mb-2">
                 <Sparkles className="h-4 w-4" style={{ color: BRAND_COLOR }} />
-                <span className="text-xs font-black uppercase tracking-widest text-slate-400">AI-Generated Summary</span>
+                <span className="text-xs font-black text-slate-400">AI-Generated Summary</span>
               </div>
               {aiError
                 ? <p className="text-sm text-red-700">{aiError === 'No API key configured' ? 'Add ANTHROPIC_API_KEY to .env.local to enable AI summaries.' : aiError}</p>
@@ -352,17 +349,17 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
             </div>
           ) : (
             <div className="mb-8">
-              <h2 className="text-sm font-black uppercase tracking-widest text-slate-400 mb-3">Sample Results</h2>
+              <h2 className="text-sm font-black text-slate-400 mb-3">Sample Results</h2>
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="border-b-2 border-slate-200">
-                    <th className="text-left py-2 pr-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Sample</th>
-                    <th className="text-left py-2 pr-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Type / App</th>
-                    <th className="text-right py-2 pr-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Conc.</th>
-                    <th className="text-right py-2 pr-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">260/280</th>
-                    <th className="text-right py-2 pr-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">260/230</th>
-                    <th className="text-left py-2 pr-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Date</th>
-                    <th className="text-center py-2 font-semibold text-slate-600 text-xs uppercase tracking-wide">Status</th>
+                    <th className="text-left py-2 pr-3 font-semibold text-slate-600 text-xs">Sample</th>
+                    <th className="text-left py-2 pr-3 font-semibold text-slate-600 text-xs">Type / App</th>
+                    <th className="text-right py-2 pr-3 font-semibold text-slate-600 text-xs">Conc.</th>
+                    <th className="text-right py-2 pr-3 font-semibold text-slate-600 text-xs">260/280</th>
+                    <th className="text-right py-2 pr-3 font-semibold text-slate-600 text-xs">260/230</th>
+                    <th className="text-left py-2 pr-3 font-semibold text-slate-600 text-xs">Date</th>
+                    <th className="text-center py-2 font-semibold text-slate-600 text-xs">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -370,13 +367,13 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
                     <tr key={s.id ?? i} className={`border-b border-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}`}>
                       <td className="py-2 pr-3 font-medium text-slate-800 max-w-[180px] truncate">{s.sampleName}</td>
                       <td className="py-2 pr-3 text-slate-500 text-xs">{s.application}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-slate-700">
+                      <td className="py-2 pr-3 text-right tabular-nums text-slate-700">
                         {s.concentration != null ? s.concentration.toFixed(2) : '—'}
                       </td>
-                      <td className="py-2 pr-3 text-right font-mono text-slate-700">
+                      <td className="py-2 pr-3 text-right tabular-nums text-slate-700">
                         {s.ratios?.['260/280'] != null ? s.ratios['260/280'].toFixed(3) : '—'}
                       </td>
-                      <td className="py-2 pr-3 text-right font-mono text-slate-700">
+                      <td className="py-2 pr-3 text-right tabular-nums text-slate-700">
                         {s.ratios?.['260/230'] != null ? s.ratios['260/230'].toFixed(3) : '—'}
                       </td>
                       <td className="py-2 pr-3 text-xs text-slate-500">{date?.toLocaleDateString() ?? '—'}</td>
@@ -397,7 +394,7 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
           <div className="mt-12 pt-6 border-t border-slate-200 grid grid-cols-2 gap-12">
             {['Reviewed by', 'Approved by'].map(role => (
               <div key={role}>
-                <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-6">{role}</p>
+                <p className="text-xs font-black text-slate-400 mb-6">{role}</p>
                 <div className="border-b border-slate-300 mb-2 h-8" />
                 <div className="flex justify-between text-xs text-slate-400">
                   <span>Signature</span>
@@ -407,7 +404,7 @@ export const BatchReportModal: React.FC<BatchReportModalProps> = ({
             ))}
           </div>
 
-          <p className="mt-8 text-[10px] text-slate-300 text-center print:text-slate-400">
+          <p className="mt-8 text-xs text-slate-300 text-center print:text-slate-400">
             DeNovix Data Vault · Generated {reportDate} · {stats.total} sample{stats.total !== 1 ? 's' : ''}
           </p>
         </div>

@@ -15,7 +15,7 @@ import { useDashboardModals } from '@/hooks/useDashboardModals';
 import { SpectralPlot } from './SpectralPlot';
 import { FileUpload } from './FileUpload';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Search, ChevronDown, ChevronRight, Edit2, AlertCircle, ArrowUpDown, ArrowUp, ArrowDown, Trash2, AlertTriangle, Layers, X, Beaker, Printer, Folder, Share2, Users, Smartphone, Settings, ShieldCheck, AlignJustify, Download, RotateCcw, Clock, ChevronsDown, TrendingUp, Activity, FlaskConical, FileText, Scan, PlayCircle, KeyRound, FolderSync } from 'lucide-react';
+import { Search, ChevronDown, ChevronRight, ChevronLeft, Edit2, AlertCircle, CheckCircle2, Plus, ArrowUpDown, ArrowUp, ArrowDown, Trash2, AlertTriangle, Layers, X, Beaker, Printer, Folder, Share2, Users, Smartphone, Settings, AlignJustify, Download, RotateCcw, Clock, ChevronsDown, TrendingUp, Activity, FlaskConical, FileText, Scan, PlayCircle, KeyRound, FolderSync, UploadCloud } from 'lucide-react';
 import { AdminPanel } from './AdminPanel';
 import { IngestKeysPanel } from './IngestKeysPanel';
 import { CloudFoldersPanel } from './CloudFoldersPanel';
@@ -23,7 +23,6 @@ import { usePersonalQCProfile } from '@/hooks/usePersonalQCProfile';
 import { evaluateSampleQC } from '@/lib/qcService';
 import { QCViolation } from '../types';
 import { ReplicateManager } from './ReplicateManager';
-import { createProject } from '@/lib/projectService';
 import { shareSamplesWithLab, createLab, joinLab, deleteLab } from './labService';
 import { RatioDisplay } from './RatioDisplay';
 import { QCMatcher } from './QCMatcher';
@@ -39,11 +38,13 @@ import { BatchReportModal } from './BatchReportModal';
 import { useProtocols } from '@/hooks/useProtocols';
 import { useReferenceSpectra } from '@/hooks/useReferenceSpectra';
 import { SpectralFingerprintPanel } from './SpectralFingerprintPanel';
+import { Sheet } from './ui/Sheet';
 import { seedDemoData, clearDemoData } from '@/lib/demoData';
+import { useHub, HUB_LABEL } from '@/lib/HubContext';
 
 const SortIcon = ({ field, currentKey, direction }: { field: string; currentKey: string; direction: 'asc' | 'desc' }) => {
-  if (currentKey !== field) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-20" />;
-  return direction === 'asc' ? <ArrowUp className="h-3 w-3 ml-1 text-blue-600" /> : <ArrowDown className="h-3 w-3 ml-1 text-blue-600" />;
+  if (currentKey !== field) return <ArrowUpDown className="h-3.5 w-3.5 ml-1 opacity-30" />;
+  return direction === 'asc' ? <ArrowUp className="h-3.5 w-3.5 ml-1 text-brand" /> : <ArrowDown className="h-3.5 w-3.5 ml-1 text-brand" />;
 };
 
 const ThSortable = ({
@@ -57,7 +58,7 @@ const ThSortable = ({
   pad?: string;
 }) => (
   <th
-    className={`${pad} font-semibold cursor-pointer hover:bg-slate-100 transition-colors ${center ? 'text-center' : ''}`}
+    className={`${pad} font-normal cursor-pointer select-none hover:text-slate-900 transition-colors ${center ? 'text-center' : ''}`}
     onClick={() => onSort(field)}
   >
     <div className={`flex items-center ${center ? 'justify-center' : ''}`}>
@@ -76,7 +77,7 @@ const Sparkline = React.memo(({ wavelengths, absorbance }: { wavelengths: number
   const minA = Math.min(...ab), rangeA = (Math.max(...ab) - minA) || 1;
   const pts = wx.map((w, i) => `${(((w - minW) / rangeW) * W).toFixed(1)},${(H - (((ab[i] - minA) / rangeA) * (H - 2)) - 1).toFixed(1)}`).join(' ');
   return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="inline-block align-middle ml-2 opacity-40 shrink-0">
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="hidden xl:inline-block align-middle opacity-50 shrink-0">
       <polyline points={pts} fill="none" stroke={BRAND_COLOR} strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   );
@@ -85,39 +86,33 @@ Sparkline.displayName = 'Sparkline';
 
 function DashboardSkeleton() {
   return (
-    <div className="w-full space-y-6 animate-pulse">
-      <div className="px-1">
-        <div className="h-8 w-52 bg-slate-200 rounded-lg mb-2" />
-        <div className="h-4 w-80 bg-slate-100 rounded" />
-      </div>
-      <div className="flex gap-2">
-        <div className="h-10 w-44 bg-slate-200 rounded-xl" />
-        <div className="h-10 w-44 bg-slate-100 rounded-xl" />
-      </div>
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="flex border-b border-slate-100">
-          <div className="flex-1 h-12 bg-slate-50" /><div className="flex-1 h-12 bg-white" />
+    <div className="grid lg:grid-cols-[340px_minmax(0,1fr)] gap-4 items-start animate-pulse">
+      <div className="space-y-4">
+        <div className="v2-card p-5 space-y-4">
+          <div className="h-6 w-32 bg-slate-200 rounded-lg" />
+          <div className="h-36 bg-slate-100 rounded-2xl" />
         </div>
-        <div className="p-4 border-b border-slate-100 bg-slate-50/80">
-          <div className="flex gap-3">
-            <div className="h-9 w-64 bg-slate-200 rounded-md" />
-            <div className="h-9 w-28 bg-slate-200 rounded-md" />
-            <div className="h-9 w-36 bg-slate-200 rounded-md" />
-          </div>
+        <div className="v2-card p-5 space-y-3">
+          <div className="h-6 w-36 bg-slate-200 rounded-lg" />
+          {[0, 1, 2].map(i => <div key={i} className="h-11 bg-slate-100 rounded-lg" />)}
         </div>
-        <div>
-          {[72, 56, 64, 80, 60, 56, 72, 56].map((w, i) => (
-            <div key={i} className={`flex items-center gap-4 px-4 py-3.5 border-b border-slate-100 ${i % 2 === 1 ? 'bg-slate-50/40' : ''}`}>
-              <div className="w-4 h-4 bg-slate-200 rounded shrink-0" />
-              <div className={`h-4 bg-slate-200 rounded`} style={{ width: `${w}px` }} />
-              <div className="h-4 w-20 bg-slate-100 rounded" />
-              <div className="h-4 w-16 bg-slate-100 rounded" />
-              <div className="h-4 w-16 bg-slate-100 rounded" />
-              <div className="h-4 w-16 bg-slate-100 rounded" />
-              <div className="h-3 w-3 bg-slate-200 rounded-full ml-auto" />
+      </div>
+      <div className="v2-card overflow-hidden">
+        <div className="px-6 py-5 border-b border-slate-200">
+          <div className="h-6 w-40 bg-slate-200 rounded-lg mb-2" />
+          <div className="h-4 w-56 bg-slate-100 rounded" />
+        </div>
+        {[72, 56, 64, 80, 60, 56, 72, 56].map((w, i) => (
+          <div key={i} className="flex items-center gap-4 px-6 py-4 border-b border-slate-200 last:border-0">
+            <div className="w-5 h-5 bg-slate-200 rounded-md shrink-0" />
+            <div className="space-y-1.5">
+              <div className="h-4 bg-slate-200 rounded" style={{ width: `${w * 2}px` }} />
+              <div className="h-3 w-24 bg-slate-100 rounded" />
             </div>
-          ))}
-        </div>
+            <div className="h-4 w-16 bg-slate-100 rounded ml-auto" />
+            <div className="h-4 w-24 bg-slate-100 rounded" />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -125,47 +120,65 @@ function DashboardSkeleton() {
 
 function EmptyState({ onLoadDemo, isDemoLoading }: { onLoadDemo: () => void; isDemoLoading: boolean }) {
   return (
-    <div className="w-full min-h-[55vh] flex items-center justify-center py-16">
-      <div className="text-center max-w-sm mx-auto">
-        <div className="relative mx-auto w-28 h-28 mb-8">
-          <div className="absolute inset-0 rounded-3xl rotate-6 opacity-15" style={{ backgroundColor: BRAND_COLOR }} />
-          <div className="absolute inset-0 rounded-3xl -rotate-3 opacity-10" style={{ backgroundColor: BRAND_COLOR }} />
-          <div className="relative flex items-center justify-center w-full h-full rounded-3xl border-2 border-dashed" style={{ borderColor: `${BRAND_COLOR}55` }}>
-            <Beaker className="h-11 w-11" style={{ color: BRAND_COLOR, opacity: 0.7 }} />
-          </div>
+    <div className="w-full min-h-[70vh] flex items-center justify-center py-10">
+      <div className="v2-card w-full max-w-lg p-8 sm:p-10">
+        <div className="h-14 w-14 rounded-2xl bg-brand-soft text-brand flex items-center justify-center mb-5">
+          <Beaker className="h-7 w-7" />
         </div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-2">No data yet</h2>
-        <p className="text-slate-500 text-sm mb-8 leading-relaxed">
-          Upload your first DeNovix export to get started. Supports CSV, Excel, and image bundles from UV-Vis and CellDrop instruments.
+        <h2 className="text-[22px] leading-7 font-semibold text-slate-900 mb-1.5">No data yet</h2>
+        <p className="text-[15px] text-slate-500 mb-6 leading-relaxed">
+          Upload your first DeNovix export to get started. Data Vault reads CSV and Excel exports and image bundles from DS-Series and CellDrop instruments.
         </p>
-        <div className="max-w-xs mx-auto">
-          <FileUpload />
-        </div>
-        <div className="mt-6 flex items-center gap-3">
+        <FileUpload />
+        <div className="my-6 flex items-center gap-3">
           <div className="flex-1 h-px bg-slate-200" />
-          <span className="text-xs text-slate-400 font-medium">or</span>
+          <span className="text-sm text-slate-400">or</span>
           <div className="flex-1 h-px bg-slate-200" />
         </div>
-        <button
-          onClick={onLoadDemo}
-          disabled={isDemoLoading}
-          className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border text-sm font-bold transition-all hover:bg-violet-50 disabled:opacity-50"
-          style={{ color: '#7c3aed', borderColor: '#c4b5fd', backgroundColor: '#f5f3ff' }}
-        >
+        <button onClick={onLoadDemo} disabled={isDemoLoading} className="btn btn-secondary w-full">
           <PlayCircle className="h-4 w-4" />
-          {isDemoLoading ? 'Loading demo…' : 'Explore with Demo Data'}
+          {isDemoLoading ? 'Loading demo…' : 'Explore with demo data'}
         </button>
-        <p className="mt-2 text-[11px] text-slate-400">45 sample records across 3 protocols — removable any time</p>
+        <p className="mt-2 text-sm text-slate-400 text-center">45 sample records across 3 protocols, removable any time</p>
       </div>
     </div>
   );
 }
 
+/** One row in the Tools list: icon tile, title, caption, chevron (CellDrop "Analysis settings" row). */
+function ToolRow({ icon: Icon, title, caption, onClick, badge, disabled }: {
+  icon: React.ElementType; title: string; caption: string; onClick: () => void; badge?: string; disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left hover:bg-slate-100 transition-colors disabled:opacity-50"
+    >
+      <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2">
+          <span className="text-[15px] font-medium text-slate-900 truncate">{title}</span>
+          {badge && <span className="badge bg-emerald-50 text-emerald-700">{badge}</span>}
+        </span>
+        <span className="block text-[13px] text-slate-500 truncate">{caption}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+    </button>
+  );
+}
+
+const TYPE_LABEL: Record<string, string> = {
+  spectro: 'UV-Vis', fluor: 'Fluorescence', 'cell-count': 'Cell count', image: 'Image',
+};
+
 export const SampleDashboard: React.FC = () => {
   const { user } = useAuth();
 
   // --- Hub / view state ---
-  const [activeHub, setActiveHub] = useState<'quant' | 'cell'>('quant');
+  const { hub: activeHub } = useHub();
   const [viewMode, setViewMode] = useState<'private' | 'groups'>('private');
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
 
@@ -195,6 +208,12 @@ export const SampleDashboard: React.FC = () => {
   const hubFilter = activeHub === 'quant' ? isQuantSample : isCellSample;
   const hubSamples    = useMemo(() => samples.filter(hubFilter),    [samples, activeHub]);
   const hubRawSamples = useMemo(() => rawSamples.filter(hubFilter), [rawSamples, activeHub]);
+
+  // "Add data" side sheet. Opens by itself when returning from Microsoft
+  // sign-in (/?autoImport=microsoft…), so FileUpload can show the outcome.
+  const [addDataOpen, setAddDataOpen] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('autoImport'),
+  );
 
   // --- Selection & editing ---
   const [selectedSampleIds, setSelectedSampleIds] = useState<string[]>([]);
@@ -243,7 +262,7 @@ export const SampleDashboard: React.FC = () => {
     if (typeof window === 'undefined') return 'comfortable';
     return (localStorage.getItem('dv_density') as any) || 'comfortable';
   });
-  const tdPad = density === 'compact' ? 'p-2 py-2.5' : density === 'spacious' ? 'p-5' : 'p-4';
+  const tdPad = density === 'compact' ? 'px-3 py-2' : density === 'spacious' ? 'px-4 py-5' : 'px-4 py-3.5';
 
   const showToast = (message: string, type: 'success' | 'error' | 'undo', onUndo?: () => void) => {
     setToast({ message, type, onUndo });
@@ -489,12 +508,9 @@ export const SampleDashboard: React.FC = () => {
   if (modals.activeModal === 'analyzing') {
     const selectedSamples = samples.filter(s => selectedSampleIds.includes(s.id!));
     return (
-      <div className="space-y-6">
-        <button
-          onClick={modals.closeAll}
-          className="text-blue-600 font-medium hover:text-blue-800 transition-colors flex items-center gap-2"
-        >
-          ← Back to Sample Browser
+      <div className="space-y-4">
+        <button onClick={modals.closeAll} className="btn btn-ghost -ml-2">
+          <ChevronLeft className="h-4 w-4" /> Back to samples
         </button>
         <ErrorBoundary>
           <SpectralPlot samples={selectedSamples} />
@@ -503,683 +519,542 @@ export const SampleDashboard: React.FC = () => {
     );
   }
 
+  const isQuant = activeHub === 'quant';
+  const selectedLab = selectedLabId ? userLabs.find(l => l.id === selectedLabId) : null;
+  const projectName = filters.filterProjectId === 'all'
+    ? 'All projects'
+    : filters.filterProjectId === ''
+      ? 'Unassigned'
+      : projects.find(p => p.id === filters.filterProjectId)?.name ?? 'Project';
+  const visibleCount = filters.sortedSamples.length;
+  const allSelected = selectedSampleIds.length === filters.filteredSamples.length && filters.filteredSamples.length > 0;
+
+  const exportCsv = () => {
+    const projectMap = Object.fromEntries(projects.map(p => [p.id, p.name]));
+    exportSamplesToCSV(filters.sortedSamples, projectMap, `samples-${new Date().toISOString().slice(0, 10)}.csv`);
+  };
+  const cycleDensity = () => {
+    const next = density === 'compact' ? 'comfortable' : density === 'comfortable' ? 'spacious' : 'compact';
+    setDensity(next);
+    localStorage.setItem('dv_density', next);
+  };
+  const openPair = (sample: LabSample) => {
+    const partner = samples.find(s => s.pairedId === sample.pairedId && s.id !== sample.id);
+    if (!partner) return false;
+    modals.openQCPair({
+      spectro: sample.sampleType === 'spectro' ? sample : partner,
+      fluor: sample.sampleType === 'fluor' ? sample : partner,
+    });
+    return true;
+  };
+
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full">
       <div className={modals.activeModal === 'qr' ? 'print:hidden' : ''}>
-        <div className="px-1 print:hidden">
-          <h1 className="text-2xl font-bold" style={{ color: BRAND_COLOR }}>
-            {activeHub === 'quant' ? 'Quantification Hub' : 'Cell Counting Hub'}
-          </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            {activeHub === 'quant'
-              ? 'Manage and analyze your DeNovix UV-Vis and Fluorescence data'
-              : 'Manage and analyze your DeNovix CellDrop data'}
-          </p>
-        </div>
-
-        {hasMore && (
-          <div className="mx-1 mt-3 px-4 py-2 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700 flex items-center gap-2 print:hidden">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            Showing the {rawSamples.length} most recent samples. Use "Load more" at the bottom to access older data.
+        {(hasMore || hasDemoData) && (
+          <div className="space-y-2 mb-4 print:hidden">
+            {hasMore && (
+              <div className="px-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm text-slate-600 flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                Showing the {rawSamples.length} most recent samples. Use &ldquo;Load more&rdquo; at the bottom of the list for older data.
+              </div>
+            )}
+            {hasDemoData && (
+              <div className="pl-4 pr-2 py-2 bg-brand-soft rounded-2xl flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm text-slate-800">
+                  <PlayCircle className="h-4 w-4 text-brand shrink-0" />
+                  Demo mode: {demoSampleCount} sample records across 3 protocols. Try them out with the Tools list.
+                </div>
+                <button onClick={handleClearDemo} disabled={isDemoLoading} className="btn btn-sm btn-secondary shrink-0">
+                  {isDemoLoading ? 'Clearing…' : 'Clear demo data'}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
-        {hasDemoData && (
-          <div className="mx-1 mt-3 px-4 py-2.5 bg-violet-50 border border-violet-200 rounded-lg flex items-center justify-between print:hidden">
-            <div className="flex items-center gap-2 text-sm text-violet-800 font-medium">
-              <PlayCircle className="h-4 w-4 text-violet-500 shrink-0" />
-              Demo mode — {demoSampleCount} sample records loaded across 3 protocols. Explore the Analytical Workflows above to see all features.
-            </div>
-            <button
-              onClick={handleClearDemo}
-              disabled={isDemoLoading}
-              className="ml-4 text-xs font-bold text-violet-600 hover:text-violet-900 border border-violet-300 px-3 py-1 rounded-md hover:bg-violet-100 transition-colors disabled:opacity-50 shrink-0"
-            >
-              {isDemoLoading ? 'Clearing…' : 'Clear Demo Data'}
-            </button>
-          </div>
-        )}
-
-        {/* Hub Switcher */}
-        <div className="flex items-center gap-4 mb-6 print:hidden">
-          <div className="flex p-1 bg-slate-100 rounded-xl shadow-inner border border-slate-200/50">
-            <button
-              onClick={() => setActiveHub('quant')}
-              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeHub === 'quant' ? 'bg-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-              style={activeHub === 'quant' ? { color: BRAND_COLOR } : {}}
-            >
-              Quantification Hub
-            </button>
-            <button
-              onClick={() => setActiveHub('cell')}
-              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeHub === 'cell' ? 'bg-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-              style={activeHub === 'cell' ? { color: BRAND_COLOR } : {}}
-            >
-              Cell Counting Hub
-            </button>
-          </div>
-        </div>
-
-        {/* Analytical Workflows */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6 print:hidden">
-          <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-100 flex items-center gap-2">
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Analytical Workflows</span>
-            <div className="w-px h-3.5 bg-slate-200 mx-1" />
-            <span className="text-[10px] text-slate-400 font-medium">
-              {activeHub === 'quant' ? 'Quantification Hub' : 'Cell Counting Hub'}
-            </span>
-          </div>
-          <div className="p-3 flex flex-wrap gap-2">
-            <button
-              onClick={modals.openReplicates}
-              className="px-4 py-1.5 border rounded-lg text-sm hover:bg-white transition-all shadow-sm flex items-center gap-2 font-bold"
-              style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
-            >
-              <Layers className="h-4 w-4" /> Identify Replicates
-            </button>
-            {activeHub === 'quant' && (
-              <button
-                onClick={modals.openMatchingQC}
-                className="px-4 py-1.5 border rounded-lg text-sm hover:bg-white transition-all shadow-sm flex items-center gap-2 font-bold"
-                style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
-              >
-                <Beaker className="h-4 w-4" /> SmartQC
-              </button>
-            )}
-            <button
-              onClick={modals.openTrend}
-              className="px-4 py-1.5 border rounded-lg text-sm hover:bg-white transition-all shadow-sm flex items-center gap-2 font-bold"
-              style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
-            >
-              <TrendingUp className="h-4 w-4" /> Trend & Drift
-            </button>
-            <button
-              onClick={modals.openLeveyJennings}
-              className="px-4 py-1.5 border rounded-lg text-sm hover:bg-white transition-all shadow-sm flex items-center gap-2 font-bold"
-              style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
-            >
-              <Activity className="h-4 w-4" /> Run Control Charts
-            </button>
-            <button
-              onClick={modals.openProtocol}
-              className="px-4 py-1.5 border rounded-lg text-sm hover:bg-white transition-all shadow-sm flex items-center gap-2 font-bold"
-              style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
-            >
-              <FlaskConical className="h-4 w-4" /> Protocol Templates
-            </button>
-            <button
-              onClick={modals.openBatchReport}
-              className="px-4 py-1.5 border rounded-lg text-sm hover:bg-white transition-all shadow-sm flex items-center gap-2 font-bold"
-              style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
-            >
-              <FileText className="h-4 w-4" /> Batch Report
-            </button>
-            {activeHub === 'quant' && (
-              <button
-                onClick={modals.openSpectralFingerprint}
-                className="px-4 py-1.5 border rounded-lg text-sm hover:bg-white transition-all shadow-sm flex items-center gap-2 font-bold"
-                style={{ color: BRAND_COLOR, borderColor: `${BRAND_COLOR}44`, backgroundColor: `${BRAND_COLOR}08` }}
-              >
-                <Scan className="h-4 w-4" /> Spectral Fingerprinting
-              </button>
-            )}
-            <div className="w-px h-5 bg-slate-200 mx-1 self-center" />
-            <button
-              onClick={hasDemoData ? handleClearDemo : handleLoadDemo}
-              disabled={isDemoLoading}
-              className="px-4 py-1.5 border rounded-lg text-sm hover:bg-violet-50 transition-all shadow-sm flex items-center gap-2 font-bold disabled:opacity-50"
-              style={{ color: '#7c3aed', borderColor: '#c4b5fd', backgroundColor: hasDemoData ? '#ede9fe' : '#f5f3ff' }}
-            >
-              <PlayCircle className="h-4 w-4" />
-              {isDemoLoading ? 'Working…' : hasDemoData ? 'Clear Demo' : 'Load Demo Data'}
-            </button>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print:overflow-visible print:border-none print:shadow-none print:bg-transparent">
-          {/* Lab View Toggle */}
-          <div className="flex border-b border-slate-100 print:hidden">
-            <button
-              onClick={() => setViewMode('private')}
-              className={`flex-1 py-3 text-sm font-bold transition-colors border-b-2 ${viewMode === 'private' ? 'bg-blue-50/30' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-              style={viewMode === 'private' ? { borderBottomColor: BRAND_COLOR, color: BRAND_COLOR } : {}}
-            >
-              {activeHub === 'quant' ? 'Private Quant Data' : 'Private Cell Data'}
-            </button>
-            <button
-              onClick={() => { setViewMode('groups'); setSelectedLabId(null); }}
-              className={`flex-1 py-3 text-sm font-bold transition-colors border-b-2 ${viewMode === 'groups' ? 'border-purple-600 text-purple-600 bg-purple-50/30' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-            >
-              My Groups ({userLabs.length})
-            </button>
-          </div>
-
-          {viewMode === 'groups' && !selectedLabId && (
-            <div className="p-8 bg-slate-50/50 print:hidden">
-              <div className="flex justify-between items-center mb-8">
-                <h2 className="text-xl font-bold" style={{ color: BRAND_COLOR }}>Research Collaborations</h2>
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleJoinLab}
-                    disabled={isActionLoading}
-                    className="px-4 py-2 border border-purple-200 text-purple-600 font-bold rounded-lg text-sm hover:bg-purple-50 transition-colors disabled:opacity-50"
-                  >
-                    {isActionLoading ? 'Joining...' : 'Join with Code'}
-                  </button>
-                  <button
-                    onClick={handleCreateLab}
-                    disabled={isActionLoading}
-                    className="px-4 py-2 bg-purple-600 text-white font-bold rounded-lg text-sm hover:bg-purple-700 shadow-sm transition-colors disabled:opacity-50"
-                  >
-                    {isActionLoading ? 'Creating...' : '+ New Group'}
-                  </button>
-                </div>
+        <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)] gap-4 items-start">
+          {/* ── Left column: add data, find samples, tools ─────────────────── */}
+          <aside className="order-2 lg:order-none space-y-4 print:hidden lg:sticky lg:top-[84px]">
+            <section className="v2-card p-5 space-y-4">
+              <h2 className="text-[22px] leading-7 font-semibold text-slate-900">Find samples</h2>
+              <div className="segmented w-full" role="group" aria-label="Data source">
+                <button className="segment flex-1" aria-pressed={viewMode === 'private'} onClick={() => setViewMode('private')}>
+                  My data
+                </button>
+                <button className="segment flex-1" aria-pressed={viewMode === 'groups'} onClick={() => { setViewMode('groups'); setSelectedLabId(null); }}>
+                  Lab groups ({userLabs.length})
+                </button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {userLabs.map(lab => {
-                  const isLabAdmin = lab.creatorId === user?.uid;
-                  return (
-                    <div key={lab.id} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                      <div className="flex justify-between items-start mb-4">
-                        <div className="p-2 bg-purple-100 text-purple-700 rounded-lg"><Users className="h-5 w-5" /></div>
-                        {isLabAdmin && (
-                          <button onClick={() => handleDeleteLab(lab)} className="text-slate-300 hover:text-red-500 transition-colors">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                      <h3 className="font-bold text-slate-900 mb-1">{lab.name}</h3>
-                      <div className="flex items-center gap-2 mb-6">
-                        <span className="text-[10px] text-slate-400 font-bold uppercase">Invite Code:</span>
-                        <code className="text-xs bg-slate-100 px-2 py-1 rounded font-mono font-bold text-purple-600">{lab.joinCode}</code>
-                      </div>
-                      <button
-                        onClick={() => setSelectedLabId(lab.id)}
-                        className="w-full py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 transition-colors"
-                      >
-                        View Shared Feed
-                      </button>
-                    </div>
-                  );
-                })}
+              <div className="relative">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search by sample name"
+                  className="field pl-10"
+                  value={filters.searchTerm}
+                  onChange={e => filters.setSearchTerm(e.target.value)}
+                />
               </div>
-            </div>
-          )}
-
-          {!(viewMode === 'groups' && !selectedLabId) && (
-            <>
-              {viewMode === 'groups' && selectedLabId && (
-                <div className="px-6 py-4 bg-purple-50 border-b border-purple-100 flex items-center justify-between print:hidden">
-                  <button onClick={() => setSelectedLabId(null)} className="text-purple-600 text-sm font-bold flex items-center gap-2 hover:underline">← Back to Groups</button>
-                  <h2 className="text-lg font-bold text-slate-800">{userLabs.find(l => l.id === selectedLabId)?.name} Feed</h2>
-                  <div className="w-24" />
-                </div>
-              )}
-
-              {/* Toolbar */}
-              <div className="border-b border-slate-100 bg-slate-50/80 print:hidden">
-                <div className="p-4">
-                  <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
-                    <div className="flex flex-wrap gap-2 items-center w-full md:w-auto">
-                      <div className="relative w-full sm:w-72">
-                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                        <input
-                          type="text"
-                          placeholder="Search by sample name..."
-                          className="w-full pl-9 pr-3 py-2 border rounded-md text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
-                          value={filters.searchTerm}
-                          onChange={e => filters.setSearchTerm(e.target.value)}
-                        />
-                      </div>
-                      <select className="flex-1 sm:flex-none px-3 py-2 border rounded-md text-sm bg-white outline-none" value={filters.filterType} onChange={e => filters.setFilterType(e.target.value)}>
-                        <option value="all">All Types</option>
-                        <option value="spectro">Spectro</option>
-                        <option value="fluor">Fluorescence</option>
-                        <option value="cell-count">Cell Count</option>
-                        <option value="image">Image</option>
-                      </select>
-                      <select className="flex-1 sm:flex-none px-3 py-2 border rounded-md text-sm bg-white outline-none" value={filters.filterApp} onChange={e => filters.setFilterApp(e.target.value)}>
-                        <option value="all">All Applications</option>
-                        {filters.applications.map(app => <option key={app} value={app}>{app}</option>)}
-                      </select>
-                      <div className="flex items-center gap-1 w-full sm:w-auto">
-                        <select
-                          className="flex-1 sm:flex-none px-3 py-2 border rounded-md text-sm bg-white outline-none font-medium"
-                          style={{ color: BRAND_COLOR }}
-                          value={filters.filterProjectId}
-                          onChange={filters.handleProjectFilterChange}
-                        >
-                          <option value="all">Global (All Projects)</option>
-                          <option value="">Unassigned Samples</option>
-                          <option value="CREATE_NEW" className="font-bold">+ Create New Project</option>
-                          {projects.map(p => <option key={p.id} value={p.id}>📁 {p.name}</option>)}
-                        </select>
-                        {filters.filterProjectId !== 'all' && filters.filterProjectId !== '' && (
-                          <button onClick={() => filters.handleDeleteProject(projects)} className="p-2 text-slate-400 hover:text-red-600 transition-colors" title="Delete Project">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                      <button onClick={() => window.print()} className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-400" title="Print PDF">
-                        <Printer className="h-4 w-4" />
-                      </button>
-                      <button
-                        title="Export current view as CSV"
-                        onClick={() => {
-                          const projectMap = Object.fromEntries(projects.map(p => [p.id, p.name]));
-                          exportSamplesToCSV(
-                            filters.sortedSamples,
-                            projectMap,
-                            `samples-${new Date().toISOString().slice(0, 10)}.csv`
-                          );
-                        }}
-                        className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-400 transition-colors"
-                      >
-                        <Download className="h-4 w-4" />
-                      </button>
-                      <button
-                        title={`Row density: ${density}`}
-                        onClick={() => {
-                          const next = density === 'compact' ? 'comfortable' : density === 'comfortable' ? 'spacious' : 'compact';
-                          setDensity(next);
-                          localStorage.setItem('dv_density', next);
-                        }}
-                        className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-400 transition-colors"
-                      >
-                        <AlignJustify className={`h-4 w-4 ${density === 'compact' ? 'scale-75' : density === 'spacious' ? 'scale-110' : ''} transition-transform`} />
-                      </button>
-                      <button
-                        onClick={modals.openAdmin}
-                        className={`p-2 border rounded-md bg-white hover:bg-slate-50 transition-colors flex items-center gap-1.5 text-sm font-medium ${activeQCProfile ? 'text-blue-600 border-blue-200' : 'text-slate-400'}`}
-                        title="QC Settings"
-                      >
-                        <Settings className="h-4 w-4" />
-                        {activeQCProfile && <ShieldCheck className="h-3.5 w-3.5" />}
-                      </button>
-                      <button
-                        onClick={modals.openIngestKeys}
-                        className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-400 transition-colors"
-                        title="Instrument API keys"
-                      >
-                        <KeyRound className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={modals.openDriveSources}
-                        className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-500 transition-colors flex items-center gap-1.5 text-sm font-medium"
-                        title="Cloud folders (Google Drive, OneDrive / SharePoint)"
-                      >
-                        <FolderSync className="h-4 w-4" />
-                        <span className="hidden sm:inline">Cloud folders</span>
-                      </button>
-                    </div>
-
-                    {selectedSampleIds.length > 0 && (
-                      <div className="flex flex-wrap gap-2 w-full md:w-auto justify-end">
-                        {/* Bulk project assignment */}
-                        <select
-                          className="px-3 py-2 border rounded-md text-sm bg-white outline-none font-medium text-slate-600 disabled:opacity-50"
-                          disabled={isActionLoading}
-                          value=""
-                          onChange={e => {
-                            const val = e.target.value;
-                            if (val !== '') handleBulkAssignProject(val === '__none__' ? null : val);
-                          }}
-                        >
-                          <option value="" disabled>Assign to project…</option>
-                          <option value="__none__">Remove from project</option>
-                          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
-                        {userLabs.length > 0 && viewMode === 'private' && (
-                          userLabs.length === 1 ? (
-                            <button
-                              onClick={() => handleShareWithLab(userLabs[0].id)}
-                              disabled={isActionLoading}
-                              className="px-4 py-2 bg-purple-50 text-purple-600 border border-purple-200 text-sm font-medium rounded-md hover:bg-purple-100 transition-colors flex items-center gap-2 disabled:opacity-50"
-                            >
-                              <Share2 className="h-4 w-4" /> Share with Lab
-                            </button>
-                          ) : (
-                            <select
-                              disabled={isActionLoading}
-                              className="px-3 py-2 bg-purple-50 text-purple-600 border border-purple-200 text-sm font-medium rounded-md hover:bg-purple-100 transition-colors outline-none cursor-pointer disabled:opacity-50"
-                              onChange={e => e.target.value && handleShareWithLab(e.target.value)}
-                              value=""
-                            >
-                              <option value="" disabled>Share with...</option>
-                              {userLabs.map(lab => <option key={lab.id} value={lab.id}>Share with {lab.name}</option>)}
-                            </select>
-                          )
-                        )}
-                        <button
-                          onClick={handleDeleteSelected}
-                          className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 text-sm font-medium rounded-md hover:bg-red-100 transition-colors flex items-center gap-2"
-                        >
-                          <Trash2 className="h-4 w-4" /> Delete ({selectedSampleIds.length})
-                        </button>
-                        <button
-                          onClick={modals.openQR}
-                          className="px-4 py-2 bg-slate-800 text-white text-sm font-medium rounded-md hover:bg-slate-700 transition-colors flex items-center gap-2 shadow-sm"
-                        >
-                          <Smartphone className="h-4 w-4" /> Export
-                        </button>
-                        {activeHub === 'quant' ? (
-                          <button
-                            onClick={modals.openAnalyzing}
-                            className="px-4 py-2 text-white text-sm font-medium rounded-md hover:opacity-90 transition-colors shadow-sm flex items-center gap-2"
-                            style={{ backgroundColor: BRAND_COLOR }}
-                          >
-                            <Layers className="h-4 w-4" /> Overlay Spectra ({selectedSampleIds.length})
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              const selected = samples.filter(s => selectedSampleIds.includes(s.id!));
-                              if (selected.length === 1) {
-                                modals.openViewer(selected[0].id!);
-                              } else {
-                                modals.openComparing(selected);
-                              }
-                            }}
-                            className="px-4 py-2 text-white text-sm font-medium rounded-md hover:opacity-90 transition-colors shadow-sm"
-                            style={{ backgroundColor: BRAND_COLOR }}
-                          >
-                            {selectedSampleIds.length === 1 ? 'Analyze Count' : 'Compare Results'} ({selectedSampleIds.length})
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                </div>
+              <div>
+                <label className="field-label" htmlFor="f-type">Type</label>
+                <select id="f-type" className="field" value={filters.filterType} onChange={e => filters.setFilterType(e.target.value)}>
+                  <option value="all">All types</option>
+                  <option value="spectro">UV-Vis</option>
+                  <option value="fluor">Fluorescence</option>
+                  <option value="cell-count">Cell count</option>
+                  <option value="image">Image</option>
+                </select>
               </div>
-
-              {filters.filterGroupId && (
-                <div className="px-4 py-2 bg-blue-50 border-b border-blue-100 flex justify-between items-center text-sm font-medium print:hidden" style={{ color: BRAND_COLOR }}>
-                  <div className="flex items-center gap-2">
-                    <div className="p-1 bg-blue-100 rounded"><Layers className="h-3.5 w-3.5" /></div>
-                    <span>Viewing Replicate Group</span>
-                  </div>
-                  <div className="flex gap-4 items-center">
-                    <button
-                      onClick={() => {
-                        const groupIds = samples.filter(s => s.replicateGroupId === filters.filterGroupId).map(s => s.id!);
-                        setSelectedSampleIds(prev => Array.from(new Set([...prev, ...groupIds])));
-                      }}
-                      className="hover:underline text-blue-800"
-                    >
-                      Select All in Group
+              <div>
+                <label className="field-label" htmlFor="f-app">Application</label>
+                <select id="f-app" className="field" value={filters.filterApp} onChange={e => filters.setFilterApp(e.target.value)}>
+                  <option value="all">All applications</option>
+                  {filters.applications.map(app => <option key={app} value={app}>{app}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="f-project">Project</label>
+                <div className="flex items-center gap-2">
+                  <select id="f-project" className="field" value={filters.filterProjectId} onChange={filters.handleProjectFilterChange}>
+                    <option value="all">All projects</option>
+                    <option value="">Unassigned samples</option>
+                    {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    <option value="CREATE_NEW">+ New project…</option>
+                  </select>
+                  {filters.filterProjectId !== 'all' && filters.filterProjectId !== '' && (
+                    <button onClick={() => filters.handleDeleteProject(projects)} className="icon-btn shrink-0 hover:text-dead" title="Delete project">
+                      <Trash2 className="h-4 w-4" />
                     </button>
-                    <button onClick={() => filters.setFilterGroupId(null)} className="text-slate-400 hover:text-slate-600 transition-colors">
-                      <X className="h-4 w-4" />
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section className="v2-card p-2">
+              <h2 className="px-3 pt-3 pb-2 text-[13px] font-medium text-slate-500">Tools · {HUB_LABEL[activeHub]}</h2>
+              <ToolRow icon={Layers} title="Identify replicates" caption="Group repeat measurements" onClick={modals.openReplicates} />
+              {isQuant && <ToolRow icon={Beaker} title="SmartQC" caption="Pair UV-Vis and fluorescence results" onClick={modals.openMatchingQC} />}
+              <ToolRow icon={TrendingUp} title="Trend & drift" caption="Track a measurement over time" onClick={modals.openTrend} />
+              <ToolRow icon={Activity} title="Run control charts" caption="Levey-Jennings charts for controls" onClick={modals.openLeveyJennings} />
+              <ToolRow icon={FlaskConical} title="Protocol templates" caption="QC limits and metadata per protocol" onClick={modals.openProtocol} />
+              <ToolRow icon={FileText} title="Batch report" caption="PDF summary of a run" onClick={modals.openBatchReport} />
+              {isQuant && <ToolRow icon={Scan} title="Spectral fingerprinting" caption="Spot unusual spectra" onClick={modals.openSpectralFingerprint} />}
+              <div className="h-px bg-slate-200 mx-3 my-2" />
+              <ToolRow icon={Settings} title="QC settings" caption="Quality thresholds for you and your labs" badge={activeQCProfile ? 'On' : undefined} onClick={modals.openAdmin} />
+              <ToolRow icon={FolderSync} title="Cloud folders" caption="Google Drive, OneDrive / SharePoint" onClick={modals.openDriveSources} />
+              <ToolRow icon={KeyRound} title="Instrument API keys" caption="Send results from scripts and instruments" onClick={modals.openIngestKeys} />
+              <ToolRow
+                icon={PlayCircle}
+                title={hasDemoData ? 'Clear demo data' : 'Load demo data'}
+                caption={hasDemoData ? 'Remove the sample records' : 'Try every feature with sample records'}
+                onClick={hasDemoData ? handleClearDemo : handleLoadDemo}
+                disabled={isDemoLoading}
+              />
+            </section>
+          </aside>
+
+          {/* ── Right column: results ───────────────────────────────────────── */}
+          <section className="order-1 lg:order-none v2-card overflow-hidden min-w-0 print:overflow-visible print:border-none print:shadow-none print:rounded-none">
+            {viewMode === 'groups' && !selectedLabId ? (
+              <div className="print:hidden">
+                <div className="px-6 py-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[22px] leading-7 font-semibold text-slate-900">Lab groups</h2>
+                    <p className="text-sm text-slate-500">Share results with colleagues in a group</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={handleJoinLab} disabled={isActionLoading} className="btn btn-secondary">
+                      {isActionLoading ? 'Joining…' : 'Join with code'}
+                    </button>
+                    <button onClick={handleCreateLab} disabled={isActionLoading} className="btn btn-primary">
+                      <Plus className="h-4 w-4" /> {isActionLoading ? 'Creating…' : 'New group'}
                     </button>
                   </div>
                 </div>
-              )}
-
-              <div className="overflow-x-auto print:overflow-visible">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider border-b">
-                      <th className={`${tdPad} w-10`}>
-                        <input
-                          type="checkbox"
-                          checked={selectedSampleIds.length === filters.filteredSamples.length && filters.filteredSamples.length > 0}
-                          onChange={toggleSelectAll}
-                        />
-                      </th>
-                      <ThSortable label="Sample Name" field="sampleName" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
-                      {activeHub === 'quant' ? (
-                        <>
-                          <ThSortable label="Application" field="application" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
-                          <ThSortable label="Conc." field="concentration" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
-                          <ThSortable label="260/280" field="ratios" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
-                          <th className={tdPad}>260/230</th>
-                          <th className={`${tdPad} text-center`}>Quality</th>
-                        </>
-                      ) : (
-                        <>
-                          <th className={tdPad}>Protocol</th>
-                          <th className={tdPad}>Total Count</th>
-                          <th className={tdPad}>% Viability</th>
-                          <th className={`${tdPad} text-center`}>Mean Diameter</th>
-                        </>
-                      )}
-                      <ThSortable label="Measured" field="measuredAt" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
-                      <th className={`${tdPad} print:hidden`} />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
-                    {filters.sortedSamples.map((sample, rowIdx) => {
-                      const isSelected = selectedSampleIds.includes(sample.id!);
-                      const isExpanded = expandedRow === sample.id;
-                      const date = convertFirestoreTimestampToDate(sample.measuredAt);
-                      const evenRow = rowIdx % 2 === 1;
+                {userLabs.length === 0 ? (
+                  <div className="py-16 text-center">
+                    <Users className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                    <p className="text-[15px] text-slate-500">You are not in any lab groups yet.</p>
+                  </div>
+                ) : (
+                  <div className="p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {userLabs.map(lab => {
+                      const isLabAdmin = lab.creatorId === user?.uid;
                       return (
-                        <React.Fragment key={sample.id}>
-                          <tr className={`hover:bg-slate-50 transition-colors ${isSelected ? 'bg-blue-50/30' : evenRow ? 'bg-slate-50/30' : ''} ${sample.sampleType === 'fluor' ? 'border-l-4 border-l-purple-400' : ''}`}>
-                            <td className={tdPad}>
-                              <input type="checkbox" checked={isSelected} onChange={() => handleSelectSample(sample.id!)} />
-                            </td>
-                            <td className={tdPad}>
-                              {editingId === sample.id ? (
-                                <input
-                                  autoFocus
-                                  className="border rounded px-2 py-1 outline-none focus:ring-2"
-                                  style={{ '--tw-ring-color': BRAND_COLOR } as any}
-                                  defaultValue={sample.sampleName}
-                                  onBlur={e => handleRename(sample.id!, e.target.value)}
-                                  onKeyDown={e => e.key === 'Enter' && handleRename(sample.id!, e.currentTarget.value)}
-                                />
-                              ) : (
-                                <div className="flex items-center flex-wrap gap-2 group">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-medium text-slate-900">{sample.sampleName || 'Unnamed'}</span>
-                                    {(sample.data?.wavelengths?.length ?? 0) > 0 && (
-                                      <Sparkline wavelengths={sample.data!.wavelengths} absorbance={sample.data!.absorbance} />
-                                    )}
-                                    <button onClick={() => setEditingId(sample.id!)} className="opacity-0 group-hover:opacity-100 text-slate-400 transition-opacity hover:text-blue-600 print:hidden">
-                                      <Edit2 className="h-3 w-3" />
-                                    </button>
-                                  </div>
-                                  {sample.replicateGroupId && (
-                                    <button
-                                      onClick={e => { e.stopPropagation(); filters.setFilterGroupId(sample.replicateGroupId!); }}
-                                      className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full flex items-center gap-1 print:border print:border-blue-200"
-                                      title="View Replicate Group"
-                                    >
-                                      <Layers className="h-3 w-3" /> Group
-                                    </button>
-                                  )}
-                                  {sample.sharedWithLabId && (
-                                    <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-full flex items-center gap-1">
-                                      <Users className="h-2.5 w-2.5" /> Shared
-                                    </span>
-                                  )}
-                                  {sample.projectId && (
-                                    <span className="px-2 py-0.5 border border-slate-200 text-slate-500 text-[10px] font-bold rounded-full flex items-center gap-1">
-                                      <Folder className="h-2.5 w-2.5" /> {projects.find(p => p.id === sample.projectId)?.name || 'Project'}
-                                    </span>
-                                  )}
-                                  {sample.pairedId && (
-                                    <button
-                                      onClick={e => {
-                                        e.stopPropagation();
-                                        const partner = samples.find(s => s.pairedId === sample.pairedId && s.id !== sample.id);
-                                        if (partner) {
-                                          const spectro = sample.sampleType === 'spectro' ? sample : partner;
-                                          const fluor = sample.sampleType === 'fluor' ? sample : partner;
-                                          modals.openQCPair({ spectro, fluor });
-                                        }
-                                      }}
-                                      className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-full flex items-center gap-1"
-                                    >
-                                      <Beaker className="h-3 w-3" /> {sample.pairName || 'Matched'}
-                                      {sample.qcMatchScore != null && (
-                                        <span className="ml-1 text-emerald-800">{sample.qcMatchScore.toFixed(1)}%</span>
-                                      )}
-                                    </button>
-                                  )}
-                                </div>
-                              )}
-                            </td>
-                            {activeHub === 'quant' ? (
-                              <>
-                                <td className={tdPad}>
-                                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider">{sample.application}</span>
-                                </td>
-                                <td className={`${tdPad} text-slate-600 font-mono`}>
-                                  {sample.concentration?.toFixed(2)} <span className="text-[10px]">{sample.metadata.unit}</span>
-                                </td>
-                                <td className={`${tdPad} text-slate-600 font-mono`}>
-                                  <RatioDisplay value={sample.ratios?.['260/280']} alert={sample.metadata['260/280 Alert'] || sample.metadata['260/280 alert']} />
-                                </td>
-                                <td className={`${tdPad} text-slate-600 font-mono`}>
-                                  <RatioDisplay value={sample.ratios?.['260/230']} alert={sample.metadata['260/230 Alert'] || sample.metadata['260/230 alert']} />
-                                </td>
-                                <td className={`${tdPad} text-center`}>
-                                  {(() => {
-                                    const violations = sampleViolations.get(sample.id!) ?? [];
-                                    const hasInstrumentAlert = sample.alerts && sample.alerts.length > 0;
-                                    if (!violations.length && !hasInstrumentAlert) {
-                                      return <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />;
-                                    }
-                                    return (
-                                      <div className="flex items-center justify-center gap-1">
-                                        {violations.length > 0 && (
-                                          <div title={violations.map(v => v.message).join('\n')}>
-                                            <AlertTriangle className="h-5 w-5 text-red-500" />
-                                          </div>
-                                        )}
-                                        {hasInstrumentAlert && (
-                                          <div title={sample.alerts!.join(', ')}>
-                                            <AlertCircle className="h-5 w-5 text-amber-500" />
-                                          </div>
-                                        )}
-                                      </div>
-                                    );
-                                  })()}
-                                </td>
-                              </>
-                            ) : (
-                              <>
-                                <td className={tdPad}>
-                                  <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold truncate max-w-[120px]">
-                                    {String(getFuzzy(sample.metadata, 'Protocol') || 'Default')}
-                                  </span>
-                                </td>
-                                <td className={`${tdPad} text-slate-600 font-mono font-bold`}>
-                                  {(() => {
-                                    const val = sample.metadata?.cellCountData?.totalCells || getFuzzy(sample.metadata, 'TotalCells/mL') || getFuzzy(sample.metadata, 'TotalCellCount');
-                                    const num = Number(val);
-                                    return isNaN(num) || val === undefined || val === null || val === '' ? '—' : num.toLocaleString();
-                                  })()}
-                                </td>
-                                <td className={tdPad}>
-                                  {(() => {
-                                    const val = sample.metadata?.cellCountData?.viability || getFuzzy(sample.metadata, 'Viability');
-                                    const v = typeof val === 'number' ? val : parseFloat(String(val || ''));
-                                    return isNaN(v) || val === undefined || val === null
-                                      ? '—'
-                                      : <span className="font-mono text-emerald-600 font-bold">{v.toFixed(1)}%</span>;
-                                  })()}
-                                </td>
-                                <td className={`${tdPad} text-center text-slate-600 font-mono`}>
-                                  {String(getFuzzy(sample.metadata, 'MeanDiameter') || '—')} <span className="text-xs text-slate-400">µm</span>
-                                </td>
-                              </>
-                            )}
-                            <td className={`${tdPad} text-slate-500`}>
-                              {date?.toLocaleDateString()}{' '}
-                              <span className="text-[10px]">{date?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                            </td>
-                            <td className={`${tdPad} text-right print:hidden`}>
-                              <button
-                                onClick={() => {
-                                  if (sample.pairedId) {
-                                    const partner = samples.find(s => s.pairedId === sample.pairedId && s.id !== sample.id);
-                                    if (partner) {
-                                      modals.openQCPair({
-                                        spectro: sample.sampleType === 'spectro' ? sample : partner,
-                                        fluor: sample.sampleType === 'fluor' ? sample : partner,
-                                      });
-                                      return;
-                                    }
-                                  }
-                                  setExpandedRow(isExpanded ? null : sample.id!);
-                                }}
-                                className="text-slate-400 hover:text-slate-600"
-                              >
-                                {sample.pairedId ? (
-                                  <Beaker className="h-5 w-5 text-emerald-600" />
-                                ) : isExpanded ? (
-                                  <ChevronDown className="h-5 w-5" />
-                                ) : (
-                                  <ChevronRight className="h-5 w-5" />
-                                )}
+                        <div key={lab.id} className="rounded-2xl border border-slate-200 p-5 flex flex-col">
+                          <div className="flex justify-between items-start mb-4">
+                            <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center"><Users className="h-5 w-5" /></span>
+                            {isLabAdmin && (
+                              <button onClick={() => handleDeleteLab(lab)} className="icon-btn h-8 w-8 text-slate-400 hover:text-dead" title="Delete group">
+                                <Trash2 className="h-4 w-4" />
                               </button>
-                            </td>
-                          </tr>
-                          {isExpanded && (
-                            <tr className="bg-slate-50/30 print:hidden">
-                              <td colSpan={9} className="px-6 py-4 border-t border-slate-100">
-                                <div className="flex flex-wrap gap-x-8 gap-y-2 text-xs text-slate-600">
-                                  {sample.metadata?.operator && (
-                                    <div><span className="text-slate-400 font-semibold">Operator:</span> {String(sample.metadata.operator)}</div>
-                                  )}
-                                  <div>
-                                    <span className="text-slate-400 font-semibold">Uploaded:</span>{' '}
-                                    {convertFirestoreTimestampToDate(sample.createdAt)?.toLocaleString() ?? '—'}
-                                  </div>
-                                  {sample.lastModifiedBy && (
-                                    <div className="flex items-center gap-1">
-                                      <Clock className="h-3 w-3 text-slate-400" />
-                                      <span className="text-slate-400 font-semibold">Last edited by</span>{' '}
-                                      {sample.lastModifiedBy}{' '}
-                                      {sample.lastModifiedAt && (
-                                        <span className="text-slate-400">at {convertFirestoreTimestampToDate(sample.lastModifiedAt)?.toLocaleString()}</span>
-                                      )}
-                                    </div>
-                                  )}
-                                  {sample.dilutionFactor && sample.dilutionFactor !== 1 && (
-                                    <div><span className="text-slate-400 font-semibold">Dilution:</span> {sample.dilutionFactor}×</div>
-                                  )}
-                                  <button
-                                    onClick={() => modals.openViewer(sample.id!)}
-                                    className="ml-auto text-blue-600 font-semibold hover:underline"
-                                  >
-                                    View full details →
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
+                            )}
+                          </div>
+                          <h3 className="text-[17px] font-medium text-slate-900 mb-1">{lab.name}</h3>
+                          <p className="text-sm text-slate-500 mb-5">
+                            Invite code <code className="ml-1 px-2 py-0.5 rounded-md bg-slate-100 font-mono text-slate-800">{lab.joinCode}</code>
+                          </p>
+                          <button onClick={() => setSelectedLabId(lab.id)} className="btn btn-soft w-full mt-auto">
+                            View shared samples
+                          </button>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+                )}
               </div>
+            ) : (
+              <>
+                {/* Results header */}
+                <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center gap-3 min-h-[76px] print:hidden">
+                  {selectedLab && (
+                    <button onClick={() => setSelectedLabId(null)} className="icon-btn -ml-2" title="Back to lab groups">
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                  )}
+                  <div className="mr-auto min-w-0">
+                    <h2 className="text-[22px] leading-7 font-semibold text-slate-900">
+                      {selectedSampleIds.length > 0
+                        ? `${selectedSampleIds.length} selected`
+                        : `${visibleCount} ${visibleCount === 1 ? 'sample' : 'samples'}`}
+                    </h2>
+                    <p className="text-sm text-slate-500 truncate">
+                      {selectedLab ? `${selectedLab.name} · shared samples` : HUB_LABEL[activeHub]} · {projectName}
+                    </p>
+                  </div>
 
-              {/* Load more / pagination footer */}
-              {hasMore && (
-                <div className="py-4 border-t border-slate-100 flex justify-center print:hidden">
-                  <button
-                    onClick={loadMore}
-                    disabled={loadingMore}
-                    className="flex items-center gap-2 px-6 py-2.5 border rounded-lg text-sm font-bold text-slate-600 bg-white hover:bg-slate-50 disabled:opacity-50 transition-colors shadow-sm"
-                  >
-                    {loadingMore ? (
-                      <>Loading…</>
-                    ) : (
-                      <><ChevronsDown className="h-4 w-4" /> Load next {PAGE_SIZE} samples</>
-                    )}
-                  </button>
+                  {selectedSampleIds.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2 justify-end">
+                      <select
+                        className="field h-10 w-auto rounded-full pl-4 text-sm"
+                        disabled={isActionLoading}
+                        value=""
+                        onChange={e => {
+                          const val = e.target.value;
+                          if (val !== '') handleBulkAssignProject(val === '__none__' ? null : val);
+                        }}
+                        aria-label="Assign to project"
+                      >
+                        <option value="" disabled>Assign to project…</option>
+                        <option value="__none__">Remove from project</option>
+                        {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                      {userLabs.length > 0 && viewMode === 'private' && (
+                        userLabs.length === 1 ? (
+                          <button onClick={() => handleShareWithLab(userLabs[0].id)} disabled={isActionLoading} className="btn btn-secondary">
+                            <Share2 className="h-4 w-4" /> Share
+                          </button>
+                        ) : (
+                          <select
+                            disabled={isActionLoading}
+                            className="field h-10 w-auto rounded-full pl-4 text-sm"
+                            onChange={e => e.target.value && handleShareWithLab(e.target.value)}
+                            value=""
+                            aria-label="Share with lab"
+                          >
+                            <option value="" disabled>Share with…</option>
+                            {userLabs.map(lab => <option key={lab.id} value={lab.id}>{lab.name}</option>)}
+                          </select>
+                        )
+                      )}
+                      <button onClick={modals.openQR} className="btn btn-secondary">
+                        <Smartphone className="h-4 w-4" /> Export
+                      </button>
+                      <button onClick={handleDeleteSelected} className="btn btn-danger">
+                        <Trash2 className="h-4 w-4" /> Delete
+                      </button>
+                      {isQuant ? (
+                        <button onClick={modals.openAnalyzing} className="btn btn-primary">
+                          <Layers className="h-4 w-4" /> Overlay spectra
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            const selected = samples.filter(s => selectedSampleIds.includes(s.id!));
+                            if (selected.length === 1) modals.openViewer(selected[0].id!);
+                            else modals.openComparing(selected);
+                          }}
+                          className="btn btn-primary"
+                        >
+                          {selectedSampleIds.length === 1 ? 'View count' : 'Compare'}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => setAddDataOpen(true)} className="btn btn-primary mr-2">
+                        <Plus className="h-4 w-4" /> Add data
+                      </button>
+                      <button onClick={() => window.print()} className="icon-btn" title="Print">
+                        <Printer className="h-5 w-5" />
+                      </button>
+                      <button onClick={exportCsv} className="icon-btn" title="Export this list as CSV">
+                        <Download className="h-5 w-5" />
+                      </button>
+                      <button onClick={cycleDensity} className="icon-btn" title={`Row density: ${density}`}>
+                        <AlignJustify className={`h-5 w-5 transition-transform ${density === 'compact' ? 'scale-75' : density === 'spacious' ? 'scale-110' : ''}`} />
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </>
-          )}
+
+                {filters.filterGroupId && (
+                  <div className="px-6 py-2.5 bg-brand-soft border-b border-slate-200 flex justify-between items-center text-sm print:hidden">
+                    <div className="flex items-center gap-2 text-slate-800">
+                      <Layers className="h-4 w-4 text-brand" />
+                      <span>Showing one replicate group</span>
+                    </div>
+                    <div className="flex gap-1 items-center">
+                      <button
+                        onClick={() => {
+                          const groupIds = samples.filter(s => s.replicateGroupId === filters.filterGroupId).map(s => s.id!);
+                          setSelectedSampleIds(prev => Array.from(new Set([...prev, ...groupIds])));
+                        }}
+                        className="btn btn-ghost btn-sm"
+                      >
+                        Select all in group
+                      </button>
+                      <button onClick={() => filters.setFilterGroupId(null)} className="icon-btn h-8 w-8" title="Show all samples">
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="overflow-x-auto print:overflow-visible">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="text-[13px] text-slate-500 border-b border-slate-200">
+                        <th className={`${tdPad} pl-6 w-12 font-normal`}>
+                          <input type="checkbox" className="h-[18px] w-[18px] align-middle" checked={allSelected} onChange={toggleSelectAll} aria-label="Select all" />
+                        </th>
+                        <ThSortable label="Sample" field="sampleName" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
+                        {isQuant ? (
+                          <>
+                            <ThSortable label="Conc." field="concentration" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
+                            <ThSortable label="260/280" field="ratios" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
+                            <th className={`${tdPad} font-normal`}>260/230</th>
+                            <th className={`${tdPad} font-normal text-center`}>Quality</th>
+                          </>
+                        ) : (
+                          <>
+                            <th className={`${tdPad} font-normal`}>Viability</th>
+                            <th className={`${tdPad} font-normal`}>Total cells</th>
+                            <th className={`${tdPad} font-normal`}>Mean diameter</th>
+                          </>
+                        )}
+                        <ThSortable label="Measured" field="measuredAt" sortConfig={filters.sortConfig} onSort={filters.handleSort} pad={tdPad} />
+                        <th className={`${tdPad} pr-6 print:hidden`} />
+                      </tr>
+                    </thead>
+                    <tbody className="text-[15px]">
+                      {filters.sortedSamples.map(sample => {
+                        const isSelected = selectedSampleIds.includes(sample.id!);
+                        const isExpanded = expandedRow === sample.id;
+                        const date = convertFirestoreTimestampToDate(sample.measuredAt);
+                        const caption = isQuant
+                          ? [sample.application, TYPE_LABEL[sample.sampleType] ?? sample.sampleType].filter(Boolean).join(' · ')
+                          : String(getFuzzy(sample.metadata, 'Protocol') || 'Default protocol');
+                        return (
+                          <React.Fragment key={sample.id}>
+                            <tr className={`border-b border-slate-200 transition-colors ${isSelected ? 'bg-brand-soft' : 'hover:bg-slate-50'}`}>
+                              <td className={`${tdPad} pl-6`}>
+                                <input type="checkbox" className="h-[18px] w-[18px] align-middle" checked={isSelected} onChange={() => handleSelectSample(sample.id!)} aria-label={`Select ${sample.sampleName}`} />
+                              </td>
+                              <td className={`${tdPad} min-w-[200px]`}>
+                                {editingId === sample.id ? (
+                                  <input
+                                    autoFocus
+                                    className="field h-9 max-w-xs"
+                                    defaultValue={sample.sampleName}
+                                    onBlur={e => handleRename(sample.id!, e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleRename(sample.id!, e.currentTarget.value)}
+                                  />
+                                ) : (
+                                  <div className="group min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-medium text-slate-900">{sample.sampleName || 'Unnamed'}</span>
+                                      {(sample.data?.wavelengths?.length ?? 0) > 0 && (
+                                        <Sparkline wavelengths={sample.data!.wavelengths} absorbance={sample.data!.absorbance} />
+                                      )}
+                                      <button onClick={() => setEditingId(sample.id!)} className="opacity-0 group-hover:opacity-100 text-slate-400 transition-opacity hover:text-brand print:hidden" title="Rename">
+                                        <Edit2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                    <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
+                                      <span className="text-[13px] text-slate-500">{caption}</span>
+                                      {sample.replicateGroupId && (
+                                        <button
+                                          onClick={e => { e.stopPropagation(); filters.setFilterGroupId(sample.replicateGroupId!); }}
+                                          className="badge h-5 bg-brand-soft text-brand hover:bg-blue-100"
+                                          title="Show replicate group"
+                                        >
+                                          <Layers className="h-3 w-3" /> Replicates
+                                        </button>
+                                      )}
+                                      {sample.sharedWithLabId && (
+                                        <span className="badge h-5 bg-slate-100 text-slate-600"><Users className="h-3 w-3" /> Shared</span>
+                                      )}
+                                      {sample.projectId && (
+                                        <span className="badge h-5 border border-slate-200 text-slate-600">
+                                          <Folder className="h-3 w-3" /> {projects.find(p => p.id === sample.projectId)?.name || 'Project'}
+                                        </span>
+                                      )}
+                                      {sample.pairedId && (
+                                        <button onClick={e => { e.stopPropagation(); openPair(sample); }} className="badge h-5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
+                                          <Beaker className="h-3 w-3" /> {sample.pairName || 'Matched'}
+                                          {sample.qcMatchScore != null && <span>{sample.qcMatchScore.toFixed(1)}%</span>}
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                              </td>
+                              {isQuant ? (
+                                <>
+                                  <td className={`${tdPad} tabular-nums text-slate-900 whitespace-nowrap`}>
+                                    {sample.concentration?.toFixed(2)} <span className="text-[13px] text-slate-500">{sample.metadata.unit}</span>
+                                  </td>
+                                  <td className={`${tdPad} tabular-nums`}>
+                                    <RatioDisplay value={sample.ratios?.['260/280']} alert={sample.metadata['260/280 Alert'] || sample.metadata['260/280 alert']} />
+                                  </td>
+                                  <td className={`${tdPad} tabular-nums`}>
+                                    <RatioDisplay value={sample.ratios?.['260/230']} alert={sample.metadata['260/230 Alert'] || sample.metadata['260/230 alert']} />
+                                  </td>
+                                  <td className={`${tdPad} text-center`}>
+                                    {(() => {
+                                      const violations = sampleViolations.get(sample.id!) ?? [];
+                                      const hasInstrumentAlert = sample.alerts && sample.alerts.length > 0;
+                                      if (!violations.length && !hasInstrumentAlert) {
+                                        return <span className="inline-block h-2.5 w-2.5 rounded-full bg-live" title="No QC issues" />;
+                                      }
+                                      return (
+                                        <div className="flex items-center justify-center gap-1">
+                                          {violations.length > 0 && (
+                                            <span title={violations.map(v => v.message).join('\n')}><AlertTriangle className="h-5 w-5 text-dead" /></span>
+                                          )}
+                                          {hasInstrumentAlert && (
+                                            <span title={sample.alerts!.join(', ')}><AlertCircle className="h-5 w-5 text-amber-500" /></span>
+                                          )}
+                                        </div>
+                                      );
+                                    })()}
+                                  </td>
+                                </>
+                              ) : (
+                                <>
+                                  <td className={tdPad}>
+                                    {(() => {
+                                      const val = sample.metadata?.cellCountData?.viability || getFuzzy(sample.metadata, 'Viability');
+                                      const v = typeof val === 'number' ? val : parseFloat(String(val || ''));
+                                      if (isNaN(v) || val === undefined || val === null) return <span className="text-slate-400">—</span>;
+                                      return (
+                                        <div className="flex items-center gap-2.5">
+                                          <span className="font-medium tabular-nums text-slate-900 w-14">{v.toFixed(1)}%</span>
+                                          <span className="hidden xl:flex h-1.5 w-20 rounded-full overflow-hidden bg-dead">
+                                            <span className="bg-live h-full" style={{ width: `${Math.max(0, Math.min(100, v))}%` }} />
+                                          </span>
+                                        </div>
+                                      );
+                                    })()}
+                                  </td>
+                                  <td className={`${tdPad} tabular-nums text-slate-900`}>
+                                    {(() => {
+                                      const val = sample.metadata?.cellCountData?.totalCells || getFuzzy(sample.metadata, 'TotalCells/mL') || getFuzzy(sample.metadata, 'TotalCellCount');
+                                      const num = Number(val);
+                                      return isNaN(num) || val === undefined || val === null || val === '' ? <span className="text-slate-400">—</span> : num.toLocaleString();
+                                    })()}
+                                  </td>
+                                  <td className={`${tdPad} tabular-nums text-slate-900 whitespace-nowrap`}>
+                                    {String(getFuzzy(sample.metadata, 'MeanDiameter') || '—')} <span className="text-[13px] text-slate-500">µm</span>
+                                  </td>
+                                </>
+                              )}
+                              <td className={`${tdPad} text-slate-500 whitespace-nowrap tabular-nums`}>
+                                {date?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+                                <span className="text-slate-400"> · {date?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              </td>
+                              <td className={`${tdPad} pr-6 text-right print:hidden`}>
+                                <button
+                                  onClick={() => {
+                                    if (sample.pairedId && openPair(sample)) return;
+                                    setExpandedRow(isExpanded ? null : sample.id!);
+                                  }}
+                                  className="icon-btn h-8 w-8 text-slate-400"
+                                  title={sample.pairedId ? 'Open SmartQC pair' : isExpanded ? 'Hide details' : 'Show details'}
+                                >
+                                  {sample.pairedId ? (
+                                    <Beaker className="h-4 w-4 text-live" />
+                                  ) : isExpanded ? (
+                                    <ChevronDown className="h-5 w-5" />
+                                  ) : (
+                                    <ChevronRight className="h-5 w-5" />
+                                  )}
+                                </button>
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr className="bg-slate-50 border-b border-slate-200 print:hidden">
+                                <td colSpan={9} className="pl-[72px] pr-6 py-3">
+                                  <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm text-slate-700">
+                                    {sample.metadata?.operator && (
+                                      <div><span className="text-slate-500">Operator</span> {String(sample.metadata.operator)}</div>
+                                    )}
+                                    <div>
+                                      <span className="text-slate-500">Uploaded</span>{' '}
+                                      {convertFirestoreTimestampToDate(sample.createdAt)?.toLocaleString() ?? '—'}
+                                    </div>
+                                    {sample.lastModifiedBy && (
+                                      <div className="flex items-center gap-1">
+                                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                                        <span className="text-slate-500">Last edited by</span> {sample.lastModifiedBy}
+                                        {sample.lastModifiedAt && (
+                                          <span className="text-slate-500">, {convertFirestoreTimestampToDate(sample.lastModifiedAt)?.toLocaleString()}</span>
+                                        )}
+                                      </div>
+                                    )}
+                                    {sample.dilutionFactor && sample.dilutionFactor !== 1 && (
+                                      <div><span className="text-slate-500">Dilution</span> {sample.dilutionFactor}×</div>
+                                    )}
+                                    <button onClick={() => modals.openViewer(sample.id!)} className="btn btn-soft btn-sm ml-auto">
+                                      View details <ChevronRight className="h-4 w-4" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {visibleCount === 0 && (
+                    <div className="py-16 text-center">
+                      <Search className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                      <p className="text-[15px] text-slate-500">No samples match these filters.</p>
+                    </div>
+                  )}
+                </div>
+
+                {hasMore && (
+                  <div className="py-5 flex justify-center print:hidden">
+                    <button onClick={loadMore} disabled={loadingMore} className="btn btn-secondary">
+                      {loadingMore ? 'Loading…' : <><ChevronsDown className="h-4 w-4" /> Load next {PAGE_SIZE} samples</>}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
         </div>
       </div>
+
+      {addDataOpen && (
+        <Sheet title="Add data" subtitle="Upload an export, or set up automatic import" icon={<UploadCloud className="h-5 w-5" />} onClose={() => setAddDataOpen(false)}>
+          <div className="p-6"><FileUpload /></div>
+        </Sheet>
+      )}
 
       {viewingSample && <SampleViewer sample={viewingSample} onClose={modals.closeAll} />}
       {modals.comparingSamples && <CellCountComparison samples={modals.comparingSamples} onClose={modals.closeAll} />}
@@ -1239,14 +1114,13 @@ export const SampleDashboard: React.FC = () => {
       )}
 
       {toast && (
-        <div className={`fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full text-white font-bold shadow-2xl z-[100] flex items-center gap-3 transition-all ${toast.type === 'success' ? 'bg-emerald-500' : toast.type === 'undo' ? 'bg-slate-800' : 'bg-red-500'}`}>
-          {toast.type === 'undo' && <RotateCcw className="h-4 w-4 shrink-0" />}
+        <div role="status" className="fixed bottom-8 left-1/2 -translate-x-1/2 pl-4 pr-5 h-12 rounded-full bg-surface-inverse text-white text-[15px] font-medium shadow-2xl z-[100] flex items-center gap-3">
+          {toast.type === 'success' && <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />}
+          {toast.type === 'error' && <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />}
+          {toast.type === 'undo' && <RotateCcw className="h-4 w-4 text-slate-300 shrink-0" />}
           <span>{toast.message}</span>
           {toast.onUndo && (
-            <button
-              onClick={() => { toast.onUndo!(); setToast(null); }}
-              className="underline font-black hover:no-underline"
-            >
+            <button onClick={() => { toast.onUndo!(); setToast(null); }} className="ml-1 font-medium text-blue-200 hover:text-white">
               Undo
             </button>
           )}

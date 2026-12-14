@@ -205,6 +205,7 @@ export const SpectralPlot: React.FC<SpectralPlotProps> = ({ samples }) => {
 
     // Base layout without a secondary axis
     const layout: any = {
+      colorway: ['#0D47A1', '#2E9D47', '#D93025', '#F29900', '#7B1FA2', '#00838F', '#5A6472', '#C2185B'],
       autosize: true,
       uirevision: 'preserve', // keeps zoom/pan when data updates via Plotly.react
       title: {
@@ -338,9 +339,9 @@ export const SpectralPlot: React.FC<SpectralPlotProps> = ({ samples }) => {
                 <div className="truncate flex-1">
                   <div className="flex justify-between items-start gap-1">
                     <span className="truncate">{sample.sampleName}</span>
-                    <span className="text-[10px] font-mono whitespace-nowrap bg-blue-100/50 px-1 rounded">{sample.concentration?.toFixed(1)}</span>
+                    <span className="text-xs tabular-nums whitespace-nowrap bg-blue-100/50 px-1 rounded">{sample.concentration?.toFixed(1)}</span>
                   </div>
-                  <div className="text-[10px] opacity-70 flex flex-wrap gap-x-2">
+                  <div className="text-xs opacity-70 flex flex-wrap gap-x-2">
                     <span>{sample.application}</span>
                     {sample.ratios?.['260/280'] && <span>• 280: {sample.ratios['260/280'].toFixed(2)}</span>}
                     {sample.ratios?.['260/230'] && <span>• 230: {sample.ratios['260/230'].toFixed(2)}</span>}

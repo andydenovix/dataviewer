@@ -105,7 +105,7 @@ export const QCMatcher: React.FC<QCMatcherProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 no-print">
+    <div className="fixed inset-0 bg-surface-inverse/40 z-[100] flex items-center justify-center p-4 no-print">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[80vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
@@ -142,21 +142,21 @@ export const QCMatcher: React.FC<QCMatcherProps> = ({
         <div className="flex-1 overflow-hidden p-6 bg-slate-50/30">
           {activeTab === 'smart' ? (
             <div className="space-y-3 h-full overflow-y-auto pr-2">
-              <h3 className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-4 flex items-center gap-2">
+              <h3 className="text-xs font-black text-slate-400 mb-4 flex items-center gap-2">
                 <Info className="h-3 w-3" /> Automatic Name Correlation
               </h3>
               {suggestions.map((pair, i) => (
                 <div key={i} className="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-xl hover:border-blue-300 transition-all shadow-sm group">
                   <div className="flex items-center gap-8">
                     <div className="w-48">
-                      <div className="text-[10px] text-blue-600 font-bold uppercase mb-1">Absorbance</div>
+                      <div className="text-xs text-blue-600 font-bold mb-1">Absorbance</div>
                       <div className="font-bold text-slate-800 truncate">{pair.spectro.sampleName}</div>
                     </div>
                     <div className="p-2 bg-blue-50 rounded-full text-blue-300">
                       <LinkIcon className="h-4 w-4" />
                     </div>
                     <div className="w-48">
-                      <div className="text-[10px] text-purple-600 font-bold uppercase mb-1">Fluorescence</div>
+                      <div className="text-xs text-purple-600 font-bold mb-1">Fluorescence</div>
                       <div className="font-bold text-slate-800 truncate">{pair.fluor.sampleName}</div>
                     </div>
                   </div>
@@ -178,7 +178,7 @@ export const QCMatcher: React.FC<QCMatcherProps> = ({
           ) : (
             <div className="grid grid-cols-12 gap-6 h-full">
               <div className="col-span-3 flex flex-col gap-3 h-full overflow-hidden">
-                <h3 className="text-[10px] font-black uppercase text-blue-600 tracking-wider">Absorbance Pool</h3>
+                <h3 className="text-xs font-black text-blue-600">Absorbance Pool</h3>
                 <div className="relative mb-2">
                   <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                   <input
@@ -206,7 +206,7 @@ export const QCMatcher: React.FC<QCMatcherProps> = ({
                 <div className="w-full max-w-sm space-y-6">
                   <div className={`p-4 rounded-xl border-2 transition-all flex items-center justify-between ${manualSpectro ? 'bg-blue-50 border-blue-200 shadow-sm' : 'bg-slate-50 border-dashed border-slate-300'}`}>
                     <div>
-                      <div className="text-[9px] font-bold text-blue-600 uppercase">Absorbance</div>
+                      <div className="text-[11px] font-bold text-blue-600">Absorbance</div>
                       <div className={`text-sm font-bold ${manualSpectro ? 'text-slate-800' : 'text-slate-300'}`}>{manualSpectro?.sampleName || "Select from absorbance"}</div>
                     </div>
                     {manualSpectro && <button onClick={() => setManualSpectro(null)} className="p-1 hover:bg-blue-100 rounded text-blue-400"><X className="h-4 w-4" /></button>}
@@ -214,7 +214,7 @@ export const QCMatcher: React.FC<QCMatcherProps> = ({
                   <div className="flex justify-center"><div className="p-2 bg-slate-100 rounded-full"><ArrowRight className="h-6 w-6 text-slate-400 rotate-90" /></div></div>
                   <div className={`p-4 rounded-xl border-2 transition-all flex items-center justify-between ${manualFluor ? 'bg-purple-50 border-purple-200 shadow-sm' : 'bg-slate-50 border-dashed border-slate-300'}`}>
                     <div>
-                      <div className="text-[9px] font-bold text-purple-600 uppercase">Fluorescence</div>
+                      <div className="text-[11px] font-bold text-purple-600">Fluorescence</div>
                       <div className={`text-sm font-bold ${manualFluor ? 'text-slate-800' : 'text-slate-300'}`}>{manualFluor?.sampleName || "Select from fluorescence"}</div>
                     </div>
                     {manualFluor && <button onClick={() => setManualFluor(null)} className="p-1 hover:bg-purple-100 rounded text-purple-400"><X className="h-4 w-4" /></button>}
@@ -223,15 +223,14 @@ export const QCMatcher: React.FC<QCMatcherProps> = ({
                 <button 
                   disabled={!manualSpectro || !manualFluor}
                   onClick={() => handlePair(manualSpectro!, manualFluor!)}
-                  className="mt-8 px-10 py-3 text-white rounded-full font-bold disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-2 hover:opacity-90 transition-all hover:scale-105 active:scale-95 shadow-xl"
-                  style={{ backgroundColor: BRAND_COLOR }}
+                  className="btn btn-primary mt-8"
                 >
                   <CheckCircle2 className="h-5 w-5" /> Pair Selected Samples
                 </button>
               </div>
 
               <div className="col-span-3 flex flex-col gap-3 h-full overflow-hidden">
-                <h3 className="text-[10px] font-black uppercase text-purple-600 tracking-wider">Fluorescence Pool</h3>
+                <h3 className="text-xs font-black text-purple-600">Fluorescence Pool</h3>
                 <div className="relative mb-2">
                   <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                   <input
@@ -258,7 +257,7 @@ export const QCMatcher: React.FC<QCMatcherProps> = ({
           )}
         </div>
 
-        <div className="p-4 bg-slate-50 border-t border-slate-100 text-[9px] text-slate-400 text-center uppercase tracking-[0.2em] font-bold">
+        <div className="p-4 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-400 text-center tracking-[0.2em] font-bold">
           Cross-method validation identifies potential contaminants or buffer interference in quantification
         </div>
       </div>

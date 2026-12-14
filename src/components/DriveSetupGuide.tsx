@@ -28,12 +28,12 @@ function Flow({ provider }: { provider: FolderProviderId }) {
         <Icon className="h-5 w-5" style={{ color: BRAND_COLOR }} />
       </div>
       <p className="text-xs font-bold text-slate-700 leading-tight">{label}</p>
-      <p className="text-[10px] text-slate-400 leading-tight">{sub}</p>
+      <p className="text-xs text-slate-400 leading-tight">{sub}</p>
     </div>
   );
   const arrow = (label: string) => (
     <div className="flex flex-col items-center shrink-0 -mt-6">
-      <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">{label}</span>
+      <span className="text-[11px] font-semibold text-slate-400 mb-0.5">{label}</span>
       <ChevronRight className="h-4 w-4 text-slate-300" />
     </div>
   );
@@ -97,13 +97,12 @@ export function DriveSetupGuide({ provider = 'google', serviceAccountEmail = nul
         )}
       </div>
 
-      <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-white">
+      <div className="segmented">
         {(['windows', 'mac'] as const).map(o => (
           <button
             key={o}
             onClick={() => setOs(o)}
-            className={`px-4 py-1.5 rounded-md text-xs font-bold transition-colors ${os === o ? 'text-white' : 'text-slate-500 hover:text-slate-700'}`}
-            style={os === o ? { backgroundColor: BRAND_COLOR } : {}}
+            className="segment" aria-pressed={os === o}
           >
             {o === 'windows' ? 'Windows computer' : 'Mac computer'}
           </button>

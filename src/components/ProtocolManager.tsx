@@ -109,18 +109,14 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
     : null;
 
   return (
-    <div className="fixed inset-0 z-[200] bg-white flex flex-col">
+    <div className="fixed inset-0 z-[200] bg-surface-bg flex flex-col">
       {/* Header */}
-      <div className="border-b border-slate-200 px-6 py-4 flex items-center gap-3 shrink-0">
-        <button
-          onClick={onClose}
-          className="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center gap-3 shrink-0">
+        <button onClick={onClose} className="icon-btn -ml-2" title="Back" aria-label="Back">
+          <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="w-px h-5 bg-slate-200" />
-        <FlaskConical className="h-5 w-5" style={{ color: BRAND_COLOR }} />
-        <h1 className="text-base font-bold text-slate-900 mr-auto">Protocol Templates</h1>
+        <span className="h-10 w-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0"><FlaskConical className="h-5 w-5" /></span>
+        <h1 className="text-[20px] leading-6 font-medium text-slate-900 mr-auto">Protocol Templates</h1>
         <p className="text-xs text-slate-400 hidden sm:block">Define named protocols to auto-apply QC profiles and pre-fill metadata on upload</p>
       </div>
 
@@ -130,8 +126,7 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
           <div className="p-3 border-b border-slate-100">
             <button
               onClick={() => setSelectedId('new')}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-bold transition-colors text-white"
-              style={{ backgroundColor: BRAND_COLOR }}
+              className="btn btn-primary w-full"
             >
               <Plus className="h-4 w-4" /> New Protocol
             </button>
@@ -191,7 +186,7 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
 
             {/* Basic info */}
             <section className="mb-6">
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">Protocol Identity</label>
+              <label className="block text-xs font-black text-slate-400 mb-4">Protocol Identity</label>
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Protocol name *</label>
@@ -231,7 +226,7 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
 
             {/* Sample classification */}
             <section className="mb-6">
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">Sample Classification</label>
+              <label className="block text-xs font-black text-slate-400 mb-4">Sample Classification</label>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Sample type</label>
@@ -261,7 +256,7 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
 
             {/* QC preset */}
             <section className="mb-6">
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">QC Profile</label>
+              <label className="block text-xs font-black text-slate-400 mb-4">QC Profile</label>
               <p className="text-xs text-slate-400 mb-3">Samples uploaded under this protocol will be evaluated against the selected QC preset.</p>
               <div className="grid grid-cols-3 gap-2">
                 {['None', ...Object.keys(QC_PRESETS)].map(preset => (
@@ -283,7 +278,7 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
 
             {/* Required fields */}
             <section className="mb-6">
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">Required Measurements</label>
+              <label className="block text-xs font-black text-slate-400 mb-4">Required Measurements</label>
               <p className="text-xs text-slate-400 mb-3">Uploads under this protocol will be warned if these fields are missing.</p>
               <div className="space-y-2">
                 {REQUIRED_FIELD_OPTIONS.map(({ key, label }) => {
@@ -309,7 +304,7 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
 
             {/* Operator notes */}
             <section className="mb-8">
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">Operator Notes</label>
+              <label className="block text-xs font-black text-slate-400 mb-4">Operator Notes</label>
               <p className="text-xs text-slate-400 mb-3">These notes will be pre-filled for operators when uploading under this protocol.</p>
               <textarea
                 value={draft.operatorNotes}
@@ -326,8 +321,7 @@ export const ProtocolManager: React.FC<ProtocolManagerProps> = ({ userId, protoc
               <button
                 onClick={handleSave}
                 disabled={!draft.name.trim() || saving}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-white text-sm font-bold disabled:opacity-50 transition-all"
-                style={{ backgroundColor: BRAND_COLOR }}
+                className="btn btn-primary"
               >
                 <Save className="h-4 w-4" />
                 {saving ? 'Saving…' : 'Save Protocol'}

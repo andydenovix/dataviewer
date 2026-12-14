@@ -129,7 +129,7 @@ export default function MobileReportPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] font-black uppercase text-blue-600 mb-1">Target Conc (C₂)</label>
+                <label className="block text-xs font-black text-blue-600 mb-1">Target Conc (C₂)</label>
                 <input 
                   type="number" 
                   placeholder="e.g. 10"
@@ -139,7 +139,7 @@ export default function MobileReportPage() {
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-black uppercase text-blue-600 mb-1">Target Volume (V₂)</label>
+                <label className="block text-xs font-black text-blue-600 mb-1">Target Volume (V₂)</label>
                 <input 
                   type="number" 
                   placeholder="e.g. 50 µL"
@@ -161,11 +161,11 @@ export default function MobileReportPage() {
                   <span className="text-red-500 text-xs font-medium">{res.error}</span>
                 ) : (
                   <div className="flex flex-wrap gap-2 text-xs">
-                    <span className="bg-emerald-50 text-emerald-700 px-2 py-1 rounded font-mono">
+                    <span className="bg-emerald-50 text-emerald-700 px-2 py-1 rounded tabular-nums">
                       Stock: <span className="font-bold">{res.v1}µL</span>
                     </span>
                     <span className="text-slate-300">+</span>
-                    <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded font-mono">
+                    <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded tabular-nums">
                       Buffer: <span className="font-bold">{res.vDil}µL</span>
                     </span>
                   </div>
@@ -175,13 +175,13 @@ export default function MobileReportPage() {
               <div key={i} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm">
                 <span className="font-medium text-slate-600 truncate max-w-[200px] mb-1 sm:mb-0">{s.n}</span>
                 {s.type === 'quant' ? (
-                  <div className="font-mono font-bold text-slate-800">
+                  <div className="tabular-nums font-bold text-slate-800">
                     {s.c?.toFixed(1)} {s.u}
                     {s.r1 && <span className="ml-2 text-slate-500">260/280: {s.r1.toFixed(2)}</span>}
                     {s.r2 && <span className="ml-2 text-slate-500">260/230: {s.r2.toFixed(2)}</span>}
                   </div>
                 ) : (
-                  <div className="font-mono font-bold text-slate-800">
+                  <div className="tabular-nums font-bold text-slate-800">
                     Total: {s.t?.toLocaleString()} | Viability: {s.v?.toFixed(1)}%
                   </div>
                 )}

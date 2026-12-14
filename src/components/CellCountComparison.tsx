@@ -18,29 +18,29 @@ const DATA_POINT_CONFIG: Record<DataPoint, { label: string; unit: string; color:
     label: 'Total Cell Count',
     unit: 'cells',
     color: 'slate',
-    gradientFrom: 'from-slate-400',
-    gradientTo: 'to-slate-600',
+    gradientFrom: 'from-brand',
+    gradientTo: 'to-brand',
   },
   liveCells: {
     label: 'Live Cells',
     unit: 'cells',
     color: 'emerald',
-    gradientFrom: 'from-emerald-400',
-    gradientTo: 'to-emerald-600',
+    gradientFrom: 'from-live',
+    gradientTo: 'to-live',
   },
   deadCells: {
     label: 'Dead Cells',
     unit: 'cells',
     color: 'red',
-    gradientFrom: 'from-red-400',
-    gradientTo: 'to-red-600',
+    gradientFrom: 'from-dead',
+    gradientTo: 'to-dead',
   },
   viability: {
     label: 'Viability',
     unit: '%',
     color: 'teal',
-    gradientFrom: 'from-teal-400',
-    gradientTo: 'to-teal-600',
+    gradientFrom: 'from-live',
+    gradientTo: 'to-live',
   },
 };
 
@@ -60,7 +60,7 @@ export const CellCountComparison: React.FC<CellCountComparisonProps> = ({ sample
 
   if (sampleMetrics.length === 0) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="fixed inset-0 bg-surface-inverse/40 flex items-center justify-center p-4 z-50">
         <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-bold text-slate-900">Cell Count Comparison</h2>
@@ -141,7 +141,7 @@ export const CellCountComparison: React.FC<CellCountComparisonProps> = ({ sample
   });
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 overflow-y-auto">
+    <div className="fixed inset-0 bg-surface-inverse/40 flex items-center justify-center p-4 z-50 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-xl max-w-5xl w-full my-8">
         {/* Header */}
         <div className="border-b border-slate-200 p-6 flex justify-between items-center">
@@ -162,7 +162,7 @@ export const CellCountComparison: React.FC<CellCountComparisonProps> = ({ sample
         <div className="p-6 space-y-6">
           {/* Data Point Selector */}
           <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Data Point</p>
+            <p className="text-xs font-semibold text-slate-500 mb-3">Data Point</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {(Object.entries(DATA_POINT_CONFIG) as [DataPoint, (typeof DATA_POINT_CONFIG)[DataPoint]][]).map(
                 ([dataPoint, dataConfig]) => (
@@ -181,7 +181,7 @@ export const CellCountComparison: React.FC<CellCountComparisonProps> = ({ sample
                     }
                   >
                     <div className="text-xs font-bold text-slate-900">{dataConfig.label}</div>
-                    <div className="text-[10px] text-slate-500 mt-1">{dataConfig.unit}</div>
+                    <div className="text-xs text-slate-500 mt-1">{dataConfig.unit}</div>
                   </button>
                 )
               )}
@@ -204,7 +204,7 @@ export const CellCountComparison: React.FC<CellCountComparisonProps> = ({ sample
                       <label className="text-sm font-semibold text-slate-900 flex-1">
                         {sample.sampleName}
                       </label>
-                      <span className="font-mono font-bold text-slate-900">
+                      <span className="tabular-nums font-bold text-slate-900">
                         {activeDataPoint === 'viability'
                           ? value.toFixed(1)
                           : value.toLocaleString()}
@@ -215,7 +215,7 @@ export const CellCountComparison: React.FC<CellCountComparisonProps> = ({ sample
                     {/* Bar */}
                     <div className="w-full bg-slate-200 rounded-full h-8 overflow-hidden">
                       <div
-                        className={`h-full bg-gradient-to-r ${config.gradientFrom} ${config.gradientTo} flex items-center justify-end px-3 transition-all`}
+                        className={`h-full rounded-full bg-gradient-to-r ${config.gradientFrom} ${config.gradientTo} flex items-center justify-end px-3 transition-all`}
                         style={{ width: `${percentage}%` }}
                       >
                         {percentage > 15 && (
@@ -249,19 +249,19 @@ export const CellCountComparison: React.FC<CellCountComparisonProps> = ({ sample
                     <div className="space-y-1 text-slate-700">
                       <div className="flex justify-between">
                         <span>Mean:</span>
-                        <span className="font-mono font-bold">
+                        <span className="tabular-nums font-bold">
                           {formatStats(stats).meanStr} {config.unit}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span>SD:</span>
-                        <span className="font-mono font-bold">
+                        <span className="tabular-nums font-bold">
                           ±{formatStats(stats).sdStr} {config.unit}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span>CV:</span>
-                        <span className="font-mono font-bold">{formatStats(stats).cvStr}</span>
+                        <span className="tabular-nums font-bold">{formatStats(stats).cvStr}</span>
                       </div>
                     </div>
                   </div>
