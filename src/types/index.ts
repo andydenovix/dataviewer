@@ -126,19 +126,30 @@ export interface IngestKey {
 }
 
 /** Recorded on samples that arrived automatically rather than via the upload UI. */
+export type FolderProviderId = 'google' | 'microsoft';
+
 export type ImportSource =
   | { via: 'api'; keyId: string; keyName: string; fileName?: string }
-  | { via: 'google-drive'; driveSourceId: string; folderName: string; fileId: string; fileName: string };
+  | { via: 'cloud-folder'; provider: FolderProviderId; sourceId: string; folderName: string; fileId: string; fileName: string };
 
 /**
- * A Google Drive folder synced into Data Vault. Document ID is the Drive
- * folder ID, so each folder can be connected by one user only. Created and
- * updated only by the server (after proving the user controls the folder).
+ * A cloud folder (Google Drive or OneDrive/SharePoint) synced into Data
+ * Vault. Created and updated only by the server, after it has established
+ * that the user controls the folder; each folder can be connected by one
+ * Data Vault account only. Document ID: the Google folder ID, or
+ * "ms_" + a hash of the Microsoft drive and item IDs.
  */
 export interface DriveSource {
   id?: string;
+  /** Missing on older documents, meaning 'google'. */
+  provider?: FolderProviderId;
   userId: string;
+  /** Google folder ID, or Microsoft driveItem ID. */
   folderId: string;
+  /** Microsoft only: the drive (OneDrive or document library) holding the folder. */
+  msDriveId?: string;
+  /** Link to open the folder in the provider's web app. */
+  webUrl?: string | null;
   folderName: string;
   labId?: string | null;
   protocolId?: string | null;

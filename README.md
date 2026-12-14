@@ -196,11 +196,13 @@ They are separate variables rather than one JSON blob because Netlify functions 
 
 ---
 
-### 13a. Google Drive Folder Sync
+### 13a. Cloud Folder Sync (Google Drive, OneDrive / SharePoint)
 
-Instrument exports saved to a Google Drive folder are imported automatically every 5 minutes.
+Instrument exports saved to a Google Drive, OneDrive or SharePoint folder are imported automatically every 5 minutes. Both clouds share one sync engine (`src/lib/server/folderSync.ts`) behind a small provider interface (`folderProvider.ts`); the dashboard's *Cloud folders* panel lists folders from both.
 
-**Getting instrument data into Drive.** DS-Series (Linux OS) and CellDrop instruments export over SMB to a network folder ([TN 250](https://www.denovix.com/tn-250-connecting-to-network-folders-linux-os/)); they cannot write to Google Drive directly. A lab computer on the same network shares an ordinary folder with the instrument, and Google Drive for desktop syncs that folder to Drive (*Preferences → My Computer → Add folder → Sync with Google Drive*). The app's *Google Drive folders* panel (folder-sync icon in the dashboard toolbar) has a step-by-step guide for Windows and Mac (`src/components/DriveSetupGuide.tsx`).
+**Getting instrument data into the cloud.** DS-Series (Linux OS) and CellDrop instruments export over SMB to a network folder ([TN 250](https://www.denovix.com/tn-250-connecting-to-network-folders-linux-os/)); neither Google Drive nor OneDrive/SharePoint accepts SMB connections. A lab computer on the same network shares an ordinary folder with the instrument, and the cloud's desktop app syncs it: Google Drive for desktop (*Preferences → My Computer → Add folder*), or the OneDrive app (the folder must be inside the OneDrive folder, set to *Always keep on this device*; for SharePoint, use the library's *Sync* or *Add shortcut to My files*). The *Cloud folders* panel has a step-by-step guide per cloud for Windows and Mac (`src/components/DriveSetupGuide.tsx`).
+
+#### Google Drive
 
 **Connecting a folder.**
 1. The user shares the folder with the Data Vault service account (Viewer is enough; Data Vault never changes files).
@@ -209,12 +211,12 @@ Instrument exports saved to a Google Drive folder are imported automatically eve
 
 The code is needed because every user shares folders with the same service account, so seeing a folder proves nothing about who connected it. Adding a file proves the user controls the folder, and the code is an HMAC of user and folder, so it can't be reused. Each folder can be connected by one account (`driveSources/{folderId}`), with an optional lab and protocol (re-checked on every sync, like API keys).
 
-**How sync works** (`src/lib/server/driveSync.ts`):
-- Each run lists the folder and compares each file's content fingerprint (md5) with the last version imported. Drive's modified time is *not* used as a cursor, because Drive for desktop can keep a file's original local time, so a late upload could look older than the last sync.
+**How sync works** (`src/lib/server/folderSync.ts`, both clouds):
+- Each run lists the folder and compares each file's content fingerprint (Drive's md5; OneDrive's quickXorHash, or sha256/sha1/cTag) with the last version imported. Drive's modified time is *not* used as a cursor, because Drive for desktop can keep a file's original local time, so a late upload could look older than the last sync.
 - Only rows not already imported from a file are written, so instruments that keep appending to one export file work.
 - Samples and bookkeeping are written in one batch, and a per-folder lease prevents overlapping runs, so retries, timeouts and concurrent runs never lose or duplicate rows.
-- Unparseable files are listed in the panel and not retried until they change; a folder that is no longer shared shows a "re-share" message.
-- Only files directly in the folder are imported: `.csv`, `.txt`, `.tsv`, `.xlsx` or `.xls`, up to 4.5 MB. Google Docs/Sheets and the verification file are skipped.
+- Unparseable files are listed in the panel and not retried until they change; a folder Data Vault can no longer open shows a message saying how to fix it.
+- Only files directly in the folder are imported: `.csv`, `.txt`, `.tsv`, `.xlsx` or `.xls`, up to 4.5 MB. Google Docs/Sheets, subfolders and the Drive verification file are skipped.
 
 **Routes.**
 
@@ -222,18 +224,47 @@ The code is needed because every user shares folders with the same service accou
 |---|---|---|
 | `GET /api/drive/config` | Signed-in user | Whether sync is configured, and the service-account email to share with |
 | `POST /api/drive/sources` | Signed-in user | `prepare` (check access, get code) and `connect` (verify code, create, first sync) |
-| `POST /api/drive/sync` | Scheduler secret, or signed-in owner | Sync folders due for a sync, or one folder ("Sync now") |
+| `POST /api/folders/sync` | Scheduler secret, or signed-in owner | Sync folders (both clouds) due for a sync, or one folder ("Sync now") |
 
 **Server configuration**, in addition to the Firebase Admin variables:
 
 | Variable | Value |
 |---|---|
-| `DRIVE_SYNC_SECRET` | Random string, at least 32 characters (`openssl rand -hex 32`). Authenticates the scheduler and signs verification codes; changing it invalidates codes not yet used. |
+| `FOLDER_SYNC_SECRET` | Random string, at least 32 characters (`openssl rand -hex 32`). Authenticates the scheduler, signs Drive verification codes and derives the key that encrypts Microsoft tokens. **Changing it invalidates unused codes and disconnects every Microsoft account** (users must sign in again). |
 | `GOOGLE_DRIVE_CLIENT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY` | Optional separate service account for Drive. Defaults to the Firebase Admin service account. |
 
-The **Google Drive API** must be enabled on the service account's Google Cloud project. The schedule is `netlify/functions/drive-sync.mts`, which POSTs to `/api/drive/sync` every 5 minutes; any other scheduler can make the same call.
+The **Google Drive API** must be enabled on the service account's Google Cloud project. The schedule is `netlify/functions/folder-sync.mts`, which POSTs to `/api/folders/sync` every 5 minutes; any other scheduler can make the same call.
 
-**Local testing.** Set `DRIVE_EMULATOR_URL` to a fake Drive server (development builds only) alongside the Firestore and Auth emulators.
+#### OneDrive / SharePoint
+
+Each user signs in with their own Microsoft account (work/school or personal) and grants read-only access (`Files.Read.All`, delegated). Data Vault reads folders *as that user*, so a user can only connect folders they can open themselves, and no verification file is needed. Sign-in uses the authorization-code flow with PKCE and a one-time, 10-minute `state` (`oauthStates/{state}`); the refresh token is encrypted with AES-256-GCM and stored in `msConnections/{uid}`. Both collections are server-only (no client rules).
+
+**Connecting a folder.** *Sign in with Microsoft*, then paste the folder's sharing link (*Share → Copy link*). Data Vault resolves it through Graph (`/shares/{id}/driveItem`), so copying the link doesn't widen anyone's access. One Data Vault account per folder (`driveSources/ms_…`). If the sign-in is revoked or expires, the folder shows "Reconnect your Microsoft account" and syncing resumes after signing in again; nothing is lost.
+
+| Route | Who | Purpose |
+|---|---|---|
+| `GET /api/microsoft/status` | Signed-in user | Whether Microsoft sync is configured, and the connected account |
+| `POST /api/microsoft/connect` | Signed-in user | Returns the Microsoft sign-in URL |
+| `GET /api/microsoft/callback` | Browser, from Microsoft | Finishes sign-in, redirects to `/?autoImport=microsoft&msConnected=1` (or `&msError=…`) |
+| `POST /api/microsoft/disconnect` | Signed-in user | Forgets the Microsoft sign-in (folders stop syncing; samples are kept) |
+| `POST /api/microsoft/sources` | Signed-in user | `{ link, labId?, protocolId?, timeZone? }`: connect a folder and run a first sync |
+
+**App registration** (Microsoft Entra admin center → App registrations → New registration):
+- Supported account types: *Accounts in any organizational directory and personal Microsoft accounts*.
+- Redirect URI (platform *Web*): `https://<site>/api/microsoft/callback`, plus `http://localhost:3000/api/microsoft/callback` for development.
+- *Certificates & secrets* → new client secret. Secrets expire (maximum 24 months): renew before then.
+- *API permissions* → Microsoft Graph, delegated: `Files.Read.All`, `User.Read`, `offline_access`, `openid`, `profile`.
+- Organisations that block user consent need an administrator to approve the app once; the app shows users a message saying so. Completing *publisher verification* removes the "unverified" warning on the consent screen.
+
+| Variable | Value |
+|---|---|
+| `MS_CLIENT_ID` | Application (client) ID |
+| `MS_CLIENT_SECRET` | Client secret value |
+| `MS_REDIRECT_URI` | Optional; defaults to `<request origin>/api/microsoft/callback` |
+
+Plus `FOLDER_SYNC_SECRET` (above).
+
+**Local testing.** Set `DRIVE_EMULATOR_URL` and `MS_EMULATOR_URL` to fake Drive and Microsoft servers (development builds only) alongside the Firestore and Auth emulators.
 
 ---
 

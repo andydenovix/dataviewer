@@ -52,4 +52,29 @@ export const connectDriveFolder = (
 });
 
 export const syncDriveSourceNow = (user: User, sourceId: string) =>
-  callApi<SyncSummary>(user, '/api/drive/sync', { method: 'POST', body: { sourceId } });
+  callApi<SyncSummary>(user, '/api/folders/sync', { method: 'POST', body: { sourceId } });
+
+// ─── OneDrive / SharePoint ─────────────────────────────────────────────────────
+
+export interface MicrosoftStatus {
+  configured: boolean;
+  account: { name: string | null; email: string | null; needsReconnect: boolean } | null;
+}
+export const getMicrosoftStatus = (user: User) => callApi<MicrosoftStatus>(user, '/api/microsoft/status', { method: 'GET' });
+
+/** Sends the browser to Microsoft sign-in; it comes back to /?autoImport=microsoft&… */
+export async function startMicrosoftSignIn(user: User): Promise<void> {
+  const { authorizeUrl } = await callApi<{ authorizeUrl: string }>(user, '/api/microsoft/connect', { method: 'POST' });
+  window.location.assign(authorizeUrl);
+}
+
+export const disconnectMicrosoftAccount = (user: User) =>
+  callApi<{ ok: true }>(user, '/api/microsoft/disconnect', { method: 'POST' });
+
+export const connectMicrosoftFolder = (
+  user: User,
+  opts: { link: string; labId?: string; protocolId?: string },
+) => callApi<{ sourceId: string; folderName: string; firstSync: SyncSummary }>(user, '/api/microsoft/sources', {
+  method: 'POST',
+  body: { ...opts, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+});

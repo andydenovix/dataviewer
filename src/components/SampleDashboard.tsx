@@ -18,7 +18,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { Search, ChevronDown, ChevronRight, Edit2, AlertCircle, ArrowUpDown, ArrowUp, ArrowDown, Trash2, AlertTriangle, Layers, X, Beaker, Printer, Folder, Share2, Users, Smartphone, Settings, ShieldCheck, AlignJustify, Download, RotateCcw, Clock, ChevronsDown, TrendingUp, Activity, FlaskConical, FileText, Scan, PlayCircle, KeyRound, FolderSync } from 'lucide-react';
 import { AdminPanel } from './AdminPanel';
 import { IngestKeysPanel } from './IngestKeysPanel';
-import { DriveSourcesPanel } from './DriveSourcesPanel';
+import { CloudFoldersPanel } from './CloudFoldersPanel';
 import { usePersonalQCProfile } from '@/hooks/usePersonalQCProfile';
 import { evaluateSampleQC } from '@/lib/qcService';
 import { QCViolation } from '../types';
@@ -805,10 +805,11 @@ export const SampleDashboard: React.FC = () => {
                       </button>
                       <button
                         onClick={modals.openDriveSources}
-                        className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-400 transition-colors"
-                        title="Google Drive folders"
+                        className="p-2 border rounded-md bg-white hover:bg-slate-50 text-slate-500 transition-colors flex items-center gap-1.5 text-sm font-medium"
+                        title="Cloud folders (Google Drive, OneDrive / SharePoint)"
                       >
                         <FolderSync className="h-4 w-4" />
+                        <span className="hidden sm:inline">Cloud folders</span>
                       </button>
                     </div>
 
@@ -1205,7 +1206,7 @@ export const SampleDashboard: React.FC = () => {
       )}
 
       {modals.activeModal === 'driveSources' && user && (
-        <DriveSourcesPanel user={user} labs={userLabs} protocols={protocols} onClose={modals.closeAll} />
+        <CloudFoldersPanel user={user} labs={userLabs} protocols={protocols} onClose={modals.closeAll} />
       )}
 
       {modals.activeModal === 'ingestKeys' && user && (

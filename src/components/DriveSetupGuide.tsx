@@ -1,24 +1,27 @@
 "use client";
 
 // Step-by-step guide for getting results from a DeNovix instrument into
-// Google Drive, so Data Vault can sync them.
+// Google Drive or OneDrive / SharePoint, so Data Vault can sync them.
 //
 // DS-Series (Linux OS) and CellDrop instruments export over SMB to a shared
 // network folder (DeNovix TN 250). They cannot write to Google Drive directly,
 // so a lab computer on the same network shares an ordinary folder with the
-// instrument and Google Drive for desktop uploads that folder to Drive.
+// instrument and the cloud's desktop sync app uploads that folder.
 
 import React, { useState } from 'react';
 import { Microscope, Monitor, Cloud, Database, ChevronRight, ExternalLink, Lightbulb } from 'lucide-react';
 import { BRAND_COLOR } from '@/lib/constants';
+import type { FolderProviderId } from '@/types';
 
 const TN_250 = 'https://www.denovix.com/tn-250-connecting-to-network-folders-linux-os/';
 const TN_122 = 'https://www.denovix.com/tn-122-connecting-to-network-folders/';
 const DRIVE_DESKTOP = 'https://www.google.com/drive/download/';
+const ONEDRIVE_APP = 'https://www.microsoft.com/microsoft-365/onedrive/download';
 
 type OS = 'windows' | 'mac';
 
-function Flow() {
+function Flow({ provider }: { provider: FolderProviderId }) {
+  const ms = provider === 'microsoft';
   const node = (Icon: React.ElementType, label: string, sub: string) => (
     <div className="flex flex-col items-center text-center w-24 shrink-0">
       <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center mb-1.5">
@@ -39,8 +42,8 @@ function Flow() {
       {node(Microscope, 'Instrument', 'DS-Series / CellDrop')}
       {arrow('network folder')}
       {node(Monitor, 'Lab computer', 'same network')}
-      {arrow('Drive for desktop')}
-      {node(Cloud, 'Google Drive', 'your account')}
+      {arrow(ms ? 'OneDrive app' : 'Drive for desktop')}
+      {node(Cloud, ms ? 'OneDrive / SharePoint' : 'Google Drive', ms ? 'work or personal' : 'your account')}
       {arrow('every 5 min')}
       {node(Database, 'Data Vault', 'imported')}
     </div>
@@ -72,18 +75,26 @@ function Field({ name, value }: { name: string; value: React.ReactNode }) {
   );
 }
 
-export function DriveSetupGuide({ serviceAccountEmail }: { serviceAccountEmail: string | null }) {
+export function DriveSetupGuide({ provider = 'google', serviceAccountEmail = null }: {
+  provider?: FolderProviderId;
+  serviceAccountEmail?: string | null;
+}) {
   const [os, setOs] = useState<OS>('windows');
   const isWin = os === 'windows';
+  const ms = provider === 'microsoft';
   const folderPath = isWin ? 'C:\\DeNovixData' : 'a folder such as Documents/DeNovixData';
+  const cloudName = ms ? 'OneDrive' : 'Google Drive';
 
   return (
     <div className="space-y-5">
-      <Flow />
+      <Flow provider={provider} />
 
       <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 space-y-1">
-        <p><Ui>You will need:</Ui> a Windows or Mac computer on the <b>same network and subnet</b> as the instrument (Ethernet or Wi-Fi), a Google account, and the computer&apos;s login username and password.</p>
-        <p>These steps are for DS-Series instruments running Linux OS and all CellDrop instruments. For DS-Series instruments on Android OS (shipped before March 2021), set up the network folder with <a className="underline" href={TN_122} target="_blank" rel="noopener noreferrer">TN 122</a> instead; the Google Drive steps are the same.</p>
+        <p><Ui>You will need:</Ui> a Windows or Mac computer on the <b>same network and subnet</b> as the instrument (Ethernet or Wi-Fi), {ms ? 'a Microsoft 365 work or school account or a personal Microsoft account' : 'a Google account'}, and the computer&apos;s login username and password.</p>
+        <p>These steps are for DS-Series instruments running Linux OS and all CellDrop instruments. For DS-Series instruments on Android OS (shipped before March 2021), set up the network folder with <a className="underline" href={TN_122} target="_blank" rel="noopener noreferrer">TN 122</a> instead; the {cloudName} steps are the same.</p>
+        {ms && !isWin && (
+          <p className="text-amber-700"><Ui>Mac note:</Ui> the OneDrive app keeps its files in a system-managed location that macOS often won&apos;t share reliably over the network. A Windows computer is the most dependable choice for OneDrive; on a Mac, test with <i>Send Test File</i> before relying on it.</p>
+        )}
       </div>
 
       <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-white">
@@ -101,14 +112,23 @@ export function DriveSetupGuide({ serviceAccountEmail }: { serviceAccountEmail: 
 
       <ol>
         <Section n={1} title="Create the export folder">
-          <p>On the lab computer, create a folder with a <b>one-word name and no spaces</b>, for example {isWin ? <code>C:\DeNovixData</code> : <code>DeNovixData</code>} ({folderPath}). Keep it outside any existing Google Drive folder.</p>
+          <p>On the lab computer, create a folder with a <b>one-word name and no spaces</b>, for example {isWin ? <code>C:\DeNovixData</code> : <code>DeNovixData</code>} {ms ? <>, <b>inside your OneDrive folder</b> ({isWin ? <code>C:\Users\<i>you</i>\OneDrive - <i>Company</i>\DeNovixData</code> : <code>OneDrive - <i>Company</i>/DeNovixData</code>}). The OneDrive app only syncs folders inside OneDrive.</> : <> ({folderPath}). Keep it outside any existing Google Drive folder.</>}</p>
+          {ms && <p className="text-xs text-slate-500">For a SharePoint document library instead: open the library in a browser, click <Ui>Sync</Ui> (or <Ui>Add shortcut to My files</Ui>), and create the folder inside the synced library on the computer.</p>}
         </Section>
 
-        <Section n={2} title="Sync the folder to Google Drive">
+        {ms ? (
+          <Section n={2} title="Keep the folder synced with OneDrive">
+            <p>Make sure the <a className="underline" href={ONEDRIVE_APP} target="_blank" rel="noopener noreferrer">OneDrive app</a> is installed and signed in with the account that should hold the data (it comes with Windows and Microsoft 365).</p>
+            <p>Right-click the <code>DeNovixData</code> folder → <Ui>Always keep on this device</Ui>. This stops OneDrive replacing the files with online-only placeholders, which the instrument can&apos;t write into reliably.</p>
+            <p className="text-xs text-slate-400">Menu names can differ slightly between OneDrive versions.</p>
+          </Section>
+        ) : (
+          <Section n={2} title="Sync the folder to Google Drive">
           <p>Install <a className="underline" href={DRIVE_DESKTOP} target="_blank" rel="noopener noreferrer">Google Drive for desktop</a> and sign in with the Google account that should hold the data.</p>
           <p>Open Drive for desktop&apos;s <Ui>Settings</Ui> (gear icon) → <Ui>Preferences</Ui> → <Ui>{isWin ? 'My Computer' : 'My Mac'}</Ui> → <Ui>Add folder</Ui>, choose the <code>DeNovixData</code> folder, tick <Ui>Sync with Google Drive</Ui>, then <Ui>Done</Ui> and <Ui>Save</Ui>.</p>
           <p className="text-xs text-slate-400">Menu names can differ slightly between Drive for desktop versions.</p>
         </Section>
+        )}
 
         <Section n={3} title="Share the folder on the network (DeNovix TN 250)">
           {isWin ? (
@@ -127,7 +147,7 @@ export function DriveSetupGuide({ serviceAccountEmail }: { serviceAccountEmail: 
               <ul className="list-disc ml-5 space-y-0.5">
                 <li><Ui>System Settings</Ui> → <Ui>General</Ui> → <Ui>Sharing</Ui>: turn on <Ui>File Sharing</Ui>.</li>
                 <li>Click the <Ui>ⓘ</Ui> next to File Sharing and add the folder to <Ui>Shared Folders</Ui> with <Ui>+</Ui>; give your user Read &amp; Write.</li>
-                <li><Ui>Options</Ui>: make sure <Ui>Share files and folders using SMB</Ui> is on.</li>
+                <li><Ui>Options</Ui>: make sure <Ui>Share files and folders using SMB</Ui> is on, and under <Ui>Windows File Sharing</Ui> tick the user the instrument will log in as and enter its password. <b>Without this the instrument&apos;s connection fails</b>, because macOS only stores an SMB-compatible password for users ticked here.</li>
                 <li>If you will log in with an administrator account, allow full disk access for all users, or allow Guest users to connect to shared folders (Users &amp; Groups).</li>
               </ul>
             </>
@@ -140,7 +160,7 @@ export function DriveSetupGuide({ serviceAccountEmail }: { serviceAccountEmail: 
           <p>On the instrument, open the <Ui>Settings</Ui> app → <Ui>Network Folders</Ui> → <Ui>+</Ui>, and enter:</p>
           <table className="text-xs my-1">
             <tbody>
-              <Field name="Name" value="Anything, e.g. Google Drive" />
+              <Field name="Name" value={`Anything, e.g. ${cloudName}`} />
               <Field name="Server" value="The computer's IP address (preferred) or hostname" />
               <Field name="Domain" value="Your network domain (ask IT; often WORKGROUP on small networks)" />
               <Field name="Path" value={<>The share name, e.g. <code>DeNovixData</code> (no spaces, slashes or backslashes)</>} />
@@ -149,20 +169,28 @@ export function DriveSetupGuide({ serviceAccountEmail }: { serviceAccountEmail: 
               <Field name="Password" value="That user's password (not the PIN)" />
             </tbody>
           </table>
-          <p>Touch <Ui>Connect</Ui>, then <Ui>Send Test File</Ui>. A date-stamped text file should appear in the folder on the computer, and in Google Drive a few moments later.</p>
+          <p>Touch <Ui>Connect</Ui>, then <Ui>Send Test File</Ui>. A date-stamped text file should appear in the folder on the computer, and in {cloudName} a few moments later.</p>
           <p>Export results from the instrument to this network folder as you normally would.</p>
         </Section>
 
-        <Section n={5} title="Connect the Google Drive folder to Data Vault">
+        {ms ? (
+          <Section n={5} title="Connect the OneDrive folder to Data Vault">
+            <p>Above, click <Ui>Sign in with Microsoft</Ui> and allow Data Vault to read your files. Then, on the computer, right-click <code>DeNovixData</code> → <Ui>Share</Ui> → <Ui>Copy link</Ui> (or open it on the OneDrive / SharePoint website and copy its link), paste the link into <Ui>Connect a folder</Ui> and press <Ui>Connect</Ui>.</p>
+            <p className="text-xs text-slate-500">Copying the link doesn&apos;t give anyone else access: Data Vault reads the folder as you. If your organisation requires admin approval for new apps, ask IT to approve Data Vault.</p>
+            <p>To check everything end to end, press <Ui>Send Test File</Ui> on the instrument again, wait a minute, then press <Ui>Sync now</Ui> here: the folder should show it under <Ui>Last file received</Ui>.</p>
+          </Section>
+        ) : (
+          <Section n={5} title="Connect the Google Drive folder to Data Vault">
           <p>In Google Drive on the web, open <Ui>Computers</Ui> in the left menu → this computer → <code>DeNovixData</code>. Share it with{' '}
             {serviceAccountEmail ? <code className="break-all">{serviceAccountEmail}</code> : 'the Data Vault address shown above'} as <Ui>Viewer</Ui>, copy the folder&apos;s link, and follow <Ui>Connect a folder</Ui> above.</p>
           <p>To check everything end to end, press <Ui>Send Test File</Ui> on the instrument again, wait a minute, then press <Ui>Sync now</Ui> here: the folder should show it under <Ui>Last file received</Ui>.</p>
         </Section>
+        )}
       </ol>
 
       <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 text-xs text-slate-600 space-y-1">
         <p className="flex items-center gap-1.5 font-bold text-slate-700"><Lightbulb className="h-3.5 w-3.5" /> Keep it running</p>
-        <p>The lab computer must stay switched on, awake and signed in, with Drive for desktop running; turn off sleep in its power settings. If the instrument reports <i>fail</i> when connecting, re-check the sharing, firewall and Wi-Fi settings in step 3. If it still fails, contact <a className="underline" href="mailto:techsupport@denovix.com">techsupport@denovix.com</a> with a photo of the Network Folders screen.</p>
+        <p>The lab computer must stay switched on, awake and signed in, with {ms ? 'the OneDrive app' : 'Drive for desktop'} running; turn off sleep in its power settings. If the instrument reports <i>fail</i> when connecting, re-check the sharing, firewall and Wi-Fi settings in step 3 (on a Mac, especially the <i>Windows File Sharing</i> tick), and check that the instrument&apos;s IP address starts the same way as the computer&apos;s (same subnet). If it still fails, contact <a className="underline" href="mailto:techsupport@denovix.com">techsupport@denovix.com</a> with a photo of the Network Folders screen.</p>
       </div>
     </div>
   );

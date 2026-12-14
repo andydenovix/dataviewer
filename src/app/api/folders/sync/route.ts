@@ -1,13 +1,14 @@
-// POST /api/drive/sync
+// POST /api/folders/sync — cloud folders (Google Drive and OneDrive/SharePoint)
 //
-//   Scheduler:  Authorization: Bearer <DRIVE_SYNC_SECRET>
+//   Scheduler:  Authorization: Bearer <FOLDER_SYNC_SECRET>
 //               Syncs the least recently synced folders until the time budget runs out.
-//               Called every 5 minutes by netlify/functions/drive-sync.mts.
+//               Called every 5 minutes by netlify/functions/folder-sync.mts.
 //   User:       Authorization: Bearer <Firebase ID token>, body { "sourceId": "<folderId>" }
 //               "Sync now" for one folder the user owns.
 import { verifyUserRequest } from '@/lib/firebaseAdmin';
 import { adminDbOr503, json } from '@/lib/server/routeHelpers';
-import { DriveSyncNotConfiguredError, isSchedulerRequest, syncDueSources, syncSource } from '@/lib/server/driveSync';
+import { syncDueSources, syncSource } from '@/lib/server/folderSync';
+import { FolderSyncNotConfiguredError, isSchedulerRequest } from '@/lib/server/syncSecret';
 
 export const runtime = 'nodejs';
 
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
       return json({ synced: results.length, imported, results });
     }
   } catch (err) {
-    if (err instanceof DriveSyncNotConfiguredError) return json({ error: 'Google Drive sync is not configured on this server' }, 503);
+    if (err instanceof FolderSyncNotConfiguredError) return json({ error: 'Folder sync is not configured on this server' }, 503);
     throw err;
   }
 

@@ -8,6 +8,8 @@
 import 'server-only';
 import { JWT } from 'google-auth-library';
 import { getServiceAccountCredentials } from '@/lib/firebaseAdmin';
+import { FolderAccessError, type FolderProvider, type RemoteFile } from './folderProvider';
+import { isSyncConfigured, signWithSecret } from './syncSecret';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 // Local testing only (ignored in production builds): point at a fake Drive
@@ -27,7 +29,7 @@ export interface DriveFile {
 }
 
 /** Drive refused or could not find the item: usually it is not shared with the service account. */
-export class DriveAccessError extends Error {}
+export class DriveAccessError extends FolderAccessError {}
 
 const clean = (val: string | undefined) => val?.replace(/^['"]|['"]$/g, '').trim() || undefined;
 
@@ -124,4 +126,64 @@ export async function downloadFile(fileId: string): Promise<Uint8Array> {
   if (!isDriveId(fileId)) throw new DriveAccessError('Invalid file ID');
   const res = await driveFetch(`files/${fileId}`, { alt: 'media' });
   return new Uint8Array(await res.arrayBuffer());
+}
+
+// ─── Folder verification & configuration ───────────────────────────────────────
+
+/** Prefix of verification file names; such files are never imported. */
+export const VERIFY_PREFIX = 'datavault-';
+
+/**
+ * The code a user must put in a file name inside the folder to prove they
+ * control it. Needed because every user shares folders with the same service
+ * account. Derived from the secret, the user and the folder, so it needs no
+ * storage and cannot be reused for another user or folder.
+ */
+export const verificationCode = (userId: string, folderId: string) =>
+  VERIFY_PREFIX + signWithSecret(`drive-verify:${userId}:${folderId}`).slice(0, 12);
+
+export function driveConfigStatus(): { configured: boolean; serviceAccountEmail: string | null } {
+  if (!isSyncConfigured()) return { configured: false, serviceAccountEmail: null };
+  try {
+    return { configured: true, serviceAccountEmail: driveServiceAccountEmail() };
+  } catch {
+    return { configured: false, serviceAccountEmail: null };
+  }
+}
+
+// ─── Sync engine adapter ───────────────────────────────────────────────────────
+
+const lostAccess = () => new DriveAccessError(
+  `Data Vault can no longer see this folder. Share it with ${driveServiceAccountEmail()} (Viewer) to resume.`,
+);
+
+export function googleFolderProvider(folderId: string): FolderProvider {
+  return {
+    async listFiles(): Promise<RemoteFile[]> {
+      try {
+        const files = await listFolderFiles(folderId);
+        return files
+          // Google Docs/Sheets have no downloadable content to parse.
+          .filter(f => !f.mimeType.startsWith('application/vnd.google-apps.'))
+          .map(f => ({
+            id: f.id,
+            name: f.name,
+            fingerprint: f.md5Checksum ?? `${f.modifiedTime}:${f.size ?? ''}`,
+            size: f.size ? Number(f.size) : undefined,
+            modifiedTime: f.modifiedTime,
+          }));
+      } catch (err) {
+        if (err instanceof DriveAccessError) throw lostAccess();
+        throw err;
+      }
+    },
+    async download(file: RemoteFile) {
+      try {
+        return await downloadFile(file.id);
+      } catch (err) {
+        if (err instanceof DriveAccessError) throw lostAccess();
+        throw err;
+      }
+    },
+  };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { db, storage } from '../lib/firebase';
 import { collection, updateDoc, doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -9,7 +9,10 @@ import { buildSampleFromRow, isValidRow } from '../lib/sampleBuilder';
 import { useAuth } from '../lib/AuthContext';
 import { useProtocols } from '@/hooks/useProtocols';
 import { BRAND_COLOR } from '../lib/constants';
-import { FlaskConical } from 'lucide-react';
+import { FlaskConical, FolderSync, KeyRound } from 'lucide-react';
+import { useLabs } from '@/hooks/useLabs';
+import { CloudFoldersPanel } from './CloudFoldersPanel';
+import { IngestKeysPanel } from './IngestKeysPanel';
 
 export const FileUpload: React.FC = () => {
   const parseAOPIFilename = (fileName: string) => {
@@ -28,6 +31,24 @@ export const FileUpload: React.FC = () => {
   const [selectedProtocolId, setSelectedProtocolId] = useState('');
   const { user } = useAuth();
   const protocols = useProtocols(user);
+  const { labs } = useLabs(user?.uid);
+  // Returning from Microsoft sign-in lands on /?autoImport=microsoft&msConnected=1 (or &msError=…):
+  // reopen the cloud-folders panel on the OneDrive tab with the outcome. (This
+  // component only renders client-side, after auth has loaded, so reading the
+  // URL during the first render is safe.)
+  const [msResult] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return q.get('autoImport') === 'microsoft'
+      ? { connected: q.get('msConnected') === '1', error: q.get('msError') ?? undefined }
+      : null;
+  });
+  const [autoImportPanel, setAutoImportPanel] = useState<'google' | 'microsoft' | 'keys' | null>(msResult ? 'microsoft' : null);
+  useEffect(() => {
+    if (!msResult) return;
+    const url = new URL(window.location.href);
+    ['autoImport', 'msConnected', 'msError'].forEach(k => url.searchParams.delete(k));
+    window.history.replaceState(null, '', url);
+  }, [msResult]);
 
   const processFiles = async (files: File[]) => {
     if (files.length === 0 || !user) {
@@ -177,6 +198,35 @@ export const FileUpload: React.FC = () => {
           <input type="file" className="hidden" accept=".csv,.xls,.xlsx,image/*" multiple onChange={handleFileChange} disabled={uploading} />
         </label>
       </div>
+      {user && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500">
+          <span>Or import automatically:</span>
+          <button type="button" onClick={() => setAutoImportPanel('google')} className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: BRAND_COLOR }}>
+            <FolderSync className="h-3.5 w-3.5" /> Google Drive folder
+          </button>
+          <span className="text-slate-300">·</span>
+          <button type="button" onClick={() => setAutoImportPanel('microsoft')} className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: BRAND_COLOR }}>
+            <FolderSync className="h-3.5 w-3.5" /> OneDrive / SharePoint folder
+          </button>
+          <span className="text-slate-300">·</span>
+          <button type="button" onClick={() => setAutoImportPanel('keys')} className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: BRAND_COLOR }}>
+            <KeyRound className="h-3.5 w-3.5" /> Instrument API key
+          </button>
+        </div>
+      )}
+      {(autoImportPanel === 'google' || autoImportPanel === 'microsoft') && user && (
+        <CloudFoldersPanel
+          user={user}
+          labs={labs}
+          protocols={protocols}
+          initialProvider={autoImportPanel}
+          microsoftResult={autoImportPanel === 'microsoft' ? msResult : null}
+          onClose={() => setAutoImportPanel(null)}
+        />
+      )}
+      {autoImportPanel === 'keys' && user && (
+        <IngestKeysPanel userId={user.uid} labs={labs} protocols={protocols} onClose={() => setAutoImportPanel(null)} />
+      )}
     </div>
   );
 };

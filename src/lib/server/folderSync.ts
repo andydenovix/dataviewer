@@ -1,73 +1,45 @@
-// Google Drive folder sync.
+// Cloud-folder sync engine, shared by Google Drive and OneDrive/SharePoint.
 //
-// Each connected folder (driveSources/{folderId}) is polled: the folder is
-// listed, and any supported export whose content fingerprint (md5) differs
-// from the last one imported is downloaded and parsed. Only rows not already
-// imported from that file are written, so instruments that append to one
-// export file over the day work too.
+// Each connected folder (driveSources/{id}) is polled: the folder is listed
+// by its provider, and any supported export whose content fingerprint
+// differs from the last one imported is downloaded and parsed. Only rows not
+// already imported from that file are written, so instruments that append to
+// one export file over the day work too.
 //
-// We do not use Drive's modifiedTime as a cursor: Drive for desktop can keep
-// a file's original local modification time, so a late-syncing file could be
-// older than the cursor and be missed. Fingerprints catch every file.
+// We do not use modification times as a cursor: sync clients (Drive for
+// desktop, OneDrive) can keep a file's original local time, so a late upload
+// could look older than the cursor and be missed. Fingerprints catch every
+// file. (Microsoft's delta API is also unavailable below the root of work
+// and school drives.)
 //
 // Bookkeeping, all server-only:
-//   driveSources/{folderId}/seen/{uid}_{shard}   { f: { fileId: md5 } }   which file versions are done
-//   driveSources/{folderId}/files/{uid}_{fileId} { rowHashes: [...] }     which rows of a file are imported
+//   driveSources/{id}/seen/{uid}_{shard}   { f: { fileId: fingerprint } }  which file versions are done
+//   driveSources/{id}/files/{uid}_{fileId} { rowHashes: [...] }           which rows of a file are imported
 // Bookkeeping is written in the same batch as the samples, so a crash or
 // timeout never loses or duplicates rows; the next run carries on.
 import 'server-only';
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { FieldValue, Timestamp, type DocumentReference, type Firestore, type WriteBatch } from 'firebase-admin/firestore';
 import { parseExportContents, isSupportedExport } from '@/lib/parsers';
 import { buildSampleFromRow, isValidRow, isValidTimeZone } from '@/lib/sampleBuilder';
 import { MAX_SAMPLES_PER_BATCH, resolveSharing, sha256, writeSamples, type IngestTarget } from './ingestCore';
-import { DriveAccessError, downloadFile, listFolderFiles, driveServiceAccountEmail, type DriveFile } from './googleDrive';
-import type { DriveSource } from '@/types';
+import { FolderAccessError, type FolderProvider, type RemoteFile } from './folderProvider';
+import { VERIFY_PREFIX, googleFolderProvider } from './googleDrive';
+import { microsoftFolderProvider } from './microsoftGraph';
+import type { DriveSource, FolderProviderId } from '@/types';
 
 const MAX_FILE_BYTES = 4.5 * 1024 * 1024;
 const LEASE_MS = 90_000;
 const SEEN_SHARDS = 16;
 const MAX_FILE_ERRORS = 10;
-export const VERIFY_PREFIX = 'datavault-';
 
-// ─── Configuration & verification ──────────────────────────────────────────────
+// ─── Providers ─────────────────────────────────────────────────────────────────
 
-export class DriveSyncNotConfiguredError extends Error {}
+export const providerOf = (source: Pick<DriveSource, 'provider'>): FolderProviderId => source.provider ?? 'google';
 
-function syncSecret(): string {
-  const secret = process.env.DRIVE_SYNC_SECRET?.trim();
-  if (!secret || secret.length < 32) {
-    throw new DriveSyncNotConfiguredError('DRIVE_SYNC_SECRET is missing or shorter than 32 characters');
-  }
-  return secret;
-}
-
-/** True when the request carries the scheduler's shared secret. */
-export function isSchedulerRequest(req: Request): boolean {
-  const match = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
-  if (!match) return false;
-  const a = Buffer.from(match[1]);
-  const b = Buffer.from(syncSecret());
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/**
- * The code a user must put in a file name inside the folder to prove they
- * control it. Derived from the secret, the user and the folder, so it needs
- * no storage and cannot be reused for another user or folder.
- */
-export function verificationCode(userId: string, folderId: string): string {
-  const mac = createHmac('sha256', syncSecret()).update(`drive-verify:${userId}:${folderId}`).digest('hex');
-  return VERIFY_PREFIX + mac.slice(0, 12);
-}
-
-export function driveConfigStatus(): { configured: boolean; serviceAccountEmail: string | null; problem?: string } {
-  try {
-    syncSecret();
-    return { configured: true, serviceAccountEmail: driveServiceAccountEmail() };
-  } catch (err) {
-    return { configured: false, serviceAccountEmail: null, problem: (err as Error).message };
-  }
+async function providerFor(db: Firestore, source: DriveSource): Promise<FolderProvider> {
+  return providerOf(source) === 'microsoft'
+    ? microsoftFolderProvider(db, source)
+    : googleFolderProvider(source.folderId);
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -78,13 +50,8 @@ const shardOf = (fileId: string) => {
   return h % SEEN_SHARDS;
 };
 
-/** md5 for uploaded files; Google-native files have none, so fall back to time + size. */
-const fingerprint = (f: DriveFile) => f.md5Checksum ?? `${f.modifiedTime}:${f.size ?? ''}`;
-
-const isImportable = (f: DriveFile) =>
-  !f.mimeType.startsWith('application/vnd.google-apps.') &&
-  !f.name.toLowerCase().startsWith(VERIFY_PREFIX) &&
-  isSupportedExport(f.name);
+const isImportable = (f: RemoteFile) =>
+  !f.name.toLowerCase().startsWith(VERIFY_PREFIX) && isSupportedExport(f.name);
 
 /** Stable per-row keys; repeated identical rows get distinct keys by occurrence. */
 function rowKeys(rows: { rawRow?: unknown }[]): string[] {
@@ -103,17 +70,18 @@ const errorMessage = (err: unknown) => (err instanceof Error ? err.message : Str
 
 interface FileOutcome { imported: number; error?: string }
 
-async function importDriveFile(
+async function importFile(
   db: Firestore,
   sourceRef: DocumentReference,
   source: DriveSource,
+  provider: FolderProvider,
   baseTarget: Omit<IngestTarget, 'importSource'>,
-  file: DriveFile,
+  file: RemoteFile,
 ): Promise<FileOutcome> {
   const seenRef = sourceRef.collection('seen').doc(`${source.userId}_${shardOf(file.id)}`);
   const fileRef = sourceRef.collection('files').doc(`${source.userId}_${file.id}`);
   const markSeen = (batch: WriteBatch) =>
-    batch.set(seenRef, { f: { [file.id]: fingerprint(file) } }, { merge: true });
+    batch.set(seenRef, { f: { [file.id]: file.fingerprint } }, { merge: true });
   const markSeenNow = async (error?: string): Promise<FileOutcome> => {
     const b = db.batch();
     markSeen(b);
@@ -121,9 +89,9 @@ async function importDriveFile(
     return { imported: 0, error };
   };
 
-  if (Number(file.size ?? 0) > MAX_FILE_BYTES) return markSeenNow('File is larger than 4.5 MB');
+  if ((file.size ?? 0) > MAX_FILE_BYTES) return markSeenNow('File is larger than 4.5 MB');
 
-  const bytes = await downloadFile(file.id);
+  const bytes = await provider.download(file);
   let rows: ReturnType<typeof parseExportContents>;
   try {
     rows = parseExportContents(file.name, bytes);
@@ -142,7 +110,14 @@ async function importDriveFile(
 
   const target: IngestTarget = {
     ...baseTarget,
-    importSource: { via: 'google-drive', driveSourceId: sourceRef.id, folderName: source.folderName, fileId: file.id, fileName: file.name },
+    importSource: {
+      via: 'cloud-folder',
+      provider: providerOf(source),
+      sourceId: sourceRef.id,
+      folderName: source.folderName,
+      fileId: file.id,
+      fileName: file.name,
+    },
   };
   const fallbackMeasuredAt = new Date(file.modifiedTime);
 
@@ -163,7 +138,7 @@ async function importDriveFile(
       timeZone: target.timeZone,
     }).sample);
 
-    const outcome = await writeSamples(db, target, sha256(`drive:${file.id}:${chunkKeys.join(',')}`), samples, bookkeeping);
+    const outcome = await writeSamples(db, target, sha256(`folder:${sourceRef.id}:${file.id}:${chunkKeys.join(',')}`), samples, bookkeeping);
     if (outcome.status === 'imported') {
       imported += samples.length;
     } else {
@@ -213,7 +188,7 @@ export async function syncSource(db: Firestore, sourceId: string, deadline: numb
   const fileErrors: { fileName: string; error: string }[] = [];
   // Newest file handled this run, even if it held no samples (e.g. the
   // instrument's "Send Test File"), so users can confirm the whole chain works.
-  let lastFile: DriveFile | null = null;
+  let lastFile: RemoteFile | null = null;
 
   try {
     const { protocol, shareWithLabId } = await resolveSharing(db, source.userId, source.labId, source.protocolId);
@@ -224,26 +199,27 @@ export async function syncSource(db: Firestore, sourceId: string, deadline: numb
       timeZone: isValidTimeZone(source.timeZone) ? source.timeZone : 'UTC',
     };
 
-    const files = (await listFolderFiles(source.folderId)).filter(isImportable);
+    const provider = await providerFor(db, source);
+    const files = (await provider.listFiles()).filter(isImportable);
 
     const shardRefs = Array.from({ length: SEEN_SHARDS }, (_, i) => ref.collection('seen').doc(`${source.userId}_${i}`));
     const seen: Record<string, string> = {};
     for (const snap of await db.getAll(...shardRefs)) Object.assign(seen, snap.get('f') ?? {});
 
     const todo = files
-      .filter(f => seen[f.id] !== fingerprint(f))
+      .filter(f => seen[f.id] !== f.fingerprint)
       .sort((a, b) => a.modifiedTime.localeCompare(b.modifiedTime));
 
     for (const file of todo) {
       if (Date.now() > deadline) { more = true; break; }
       try {
-        const outcome = await importDriveFile(db, ref, source, baseTarget, file);
+        const outcome = await importFile(db, ref, source, provider, baseTarget, file);
         imported += outcome.imported;
         if (outcome.error) fileErrors.push({ fileName: file.name, error: outcome.error });
       } catch (err) {
         // Leave the file unseen so the next run retries it.
-        if (err instanceof DriveAccessError) throw err;
-        console.error(`Drive sync: ${file.name} in ${sourceId} failed:`, err);
+        if (err instanceof FolderAccessError) throw err;
+        console.error(`Folder sync: ${file.name} in ${sourceId} failed:`, err);
         fileErrors.push({ fileName: file.name, error: 'Temporary error; will retry' });
       }
       filesProcessed++;
@@ -262,10 +238,8 @@ export async function syncSource(db: Firestore, sourceId: string, deadline: numb
     });
     return { sourceId, status: 'synced', imported, filesProcessed, more };
   } catch (err) {
-    const message = err instanceof DriveAccessError
-      ? `Data Vault can no longer see this folder. Share it with ${driveServiceAccountEmail()} (Viewer) to resume.`
-      : errorMessage(err);
-    console.error(`Drive sync of ${sourceId} failed:`, err);
+    const message = err instanceof FolderAccessError ? err.message : errorMessage(err);
+    console.error(`Folder sync of ${sourceId} failed:`, err);
     await ref.update({
       lastSyncAt: FieldValue.serverTimestamp(),
       lastError: message,

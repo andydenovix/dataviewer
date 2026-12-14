@@ -15,8 +15,9 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { verifyUserRequest } from '@/lib/firebaseAdmin';
 import { adminDbOr503, json } from '@/lib/server/routeHelpers';
 import { resolveSharing } from '@/lib/server/ingestCore';
-import { DriveAccessError, folderHasFileNamed, getFolder, parseFolderId } from '@/lib/server/googleDrive';
-import { DriveSyncNotConfiguredError, driveConfigStatus, syncSource, verificationCode } from '@/lib/server/driveSync';
+import { DriveAccessError, driveConfigStatus, folderHasFileNamed, getFolder, parseFolderId, verificationCode } from '@/lib/server/googleDrive';
+import { syncSource } from '@/lib/server/folderSync';
+import { FolderSyncNotConfiguredError } from '@/lib/server/syncSecret';
 import { isValidTimeZone } from '@/lib/sampleBuilder';
 
 export const runtime = 'nodejs';
@@ -85,6 +86,7 @@ export async function POST(req: Request) {
 
     try {
       await db.collection('driveSources').doc(folder.id).create({
+        provider: 'google',
         userId: uid,
         folderId: folder.id,
         folderName: folder.name,
@@ -108,7 +110,7 @@ export async function POST(req: Request) {
     const firstSync = await syncSource(db, folder.id, Date.now() + FIRST_SYNC_BUDGET_MS);
     return json({ sourceId: folder.id, folderName: folder.name, firstSync }, 201);
   } catch (err) {
-    if (err instanceof DriveSyncNotConfiguredError) return json({ error: 'Google Drive sync is not configured on this server' }, 503);
+    if (err instanceof FolderSyncNotConfiguredError) return json({ error: 'Google Drive sync is not configured on this server' }, 503);
     console.error('Connecting Drive folder failed:', err);
     return json({ error: (err as Error).message?.startsWith('The Google Drive API') ? (err as Error).message : 'Could not connect the folder. Try again later.' }, 500);
   }
