@@ -24,8 +24,4 @@ account in between.
 
 ## Dashboard and hub pages
 
-- [ ] Hub pages load the latest 100 samples of every type and then filter to
-      the hub, so a hub can show fewer than 100 rows per page. Query by
-      `sampleType` per hub instead; needs composite indexes
-      (userId/sharedWithLabId + sampleType + measuredAt).
 - [ ] "Recently imported" rows open the hub page; filter it to that import.

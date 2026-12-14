@@ -10,6 +10,7 @@ import { collection, query, onSnapshot, orderBy, where, limit, type Query, type 
 import { db } from '@/lib/firebase';
 import { LabSample } from '@/types';
 import type { DataScope } from '@/lib/ScopeContext';
+import type { Hub } from '@/lib/HubContext';
 import { toDate } from '@/lib/dashboardStats';
 
 export const PAGE_SIZE = 100;
@@ -31,7 +32,15 @@ interface UseSamplesOptions {
   order?: SampleOrder;
   /** Rows per page (per query). Default PAGE_SIZE. */
   pageSize?: number;
+  /** Only this hub's sample types, filtered in the query so every page is full. */
+  hub?: Hub;
 }
+
+// Every sampleType belongs to exactly one hub (see hubOfSample).
+const HUB_TYPES: Record<Hub, string[]> = {
+  cell: ['cell-count'],
+  quant: ['spectro', 'fluor', 'image'],
+};
 
 interface UseSamplesResult {
   samples: LabSample[];
@@ -43,6 +52,11 @@ interface UseSamplesResult {
   loadMore: () => void;
   /** The order actually used: createdAt falls back to measuredAt while its index is missing. */
   order: SampleOrder;
+  /**
+   * True when the query itself filtered by hub. False while the hub index is
+   * missing: then rows of every type load and the caller filters them.
+   */
+  hubFiltered: boolean;
 }
 
 function mapDoc(id: string, data: any): LabSample {
@@ -127,7 +141,9 @@ export function useSamples(
   // switching scope never shows the previous scope's rows or state.
   const [indexMissing, setIndexMissing] = useState(false);
   const order: SampleOrder = options.order === 'createdAt' && !indexMissing ? 'createdAt' : 'measuredAt';
-  const queryKey = `${uid}|${specKey}|${order}`;
+  const [hubIndexMissing, setHubIndexMissing] = useState(false);
+  const hub = options.hub && !hubIndexMissing ? options.hub : null;
+  const queryKey = `${uid}|${specKey}|${order}|${hub ?? 'any'}`;
   const [paging, setPaging] = useState({ key: queryKey, limit: pageSize });
   const currentLimit = paging.key === queryKey ? paging.limit : pageSize;
   const [results, setResults] = useState<Record<string, QueryResult>>({});
@@ -139,7 +155,13 @@ export function useSamples(
     if (!active) return;
     const col = collection(db, 'samples');
     const unsubs = specs.map(spec => {
-      const q: Query<DocumentData> = query(col, where(spec.field, '==', spec.value), orderBy(order, 'desc'), limit(currentLimit));
+      const q: Query<DocumentData> = query(
+        col,
+        where(spec.field, '==', spec.value),
+        ...(hub ? [HUB_TYPES[hub].length === 1 ? where('sampleType', '==', HUB_TYPES[hub][0]) : where('sampleType', 'in', HUB_TYPES[hub])] : []),
+        orderBy(order, 'desc'),
+        limit(currentLimit),
+      );
       const resultKey = `${queryKey}#${spec.key}`;
       return onSnapshot(
         q,
@@ -151,6 +173,13 @@ export function useSamples(
           return next;
         }),
         err => {
+          if (hub && isIndexError(err)) {
+            // The per-hub index isn't deployed yet: load every type and let
+            // the caller filter, as before.
+            console.warn('samples by sampleType needs an index; loading all types');
+            setHubIndexMissing(true);
+            return;
+          }
           if (order === 'createdAt' && isIndexError(err)) {
             // The "newest added" index isn't deployed yet: use measured date.
             console.warn('samples by createdAt needs an index; falling back to measuredAt');
@@ -207,5 +236,6 @@ export function useSamples(
     hasMore: anyFull,
     loadMore,
     order,
+    hubFiltered: !!hub,
   };
 }

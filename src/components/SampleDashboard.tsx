@@ -185,8 +185,8 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
   const [labGroupsOpen, setLabGroupsOpen] = useState(false);
 
   // --- Data via hooks ---
-  const { samples: rawSamples, loading, loadingMore, error, hasMore, loadMore } =
-    useSamples(user, { scope, labId, labIds, ready: labsLoaded });
+  const { samples: rawSamples, loading, loadingMore, error, hasMore, loadMore, hubFiltered } =
+    useSamples(user, { scope, labId, labIds, ready: labsLoaded }, { hub: activeHub });
   const { projects, refresh: refreshProjects } = useProjects(user?.uid);
   const protocols = useProtocols(user);
   const referenceSpectra = useReferenceSpectra(user);
@@ -546,7 +546,9 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
             {hasMore && (
               <div className="px-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm text-slate-600 flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
-                {`Showing ${hubSamples.length} ${HUB_LABEL[activeHub].toLowerCase()} ${hubSamples.length === 1 ? 'sample' : 'samples'} from the ${rawSamples.length} most recent. `}
+                {hubFiltered
+                  ? `Showing the ${hubSamples.length} most recent ${HUB_LABEL[activeHub].toLowerCase()} samples. `
+                  : `Showing ${hubSamples.length} ${HUB_LABEL[activeHub].toLowerCase()} ${hubSamples.length === 1 ? 'sample' : 'samples'} from the ${rawSamples.length} most recent. `}
                 Use &ldquo;Load more&rdquo; at the bottom of the list for older data.
               </div>
             )}
