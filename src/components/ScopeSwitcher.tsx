@@ -4,7 +4,27 @@
 import React from 'react';
 import { useScope, SCOPE_LABEL, type DataScope } from '@/lib/ScopeContext';
 
-export function ScopeSwitcher({ className = '', fullWidth = false }: { className?: string; fullWidth?: boolean }) {
+/** Picks which lab the 'Lab' scope shows. Renders nothing unless that scope is active with more than one lab. */
+export function LabPicker({ className = '' }: { className?: string }) {
+  const { scope, labId, setScope, labs } = useScope();
+  if (scope !== 'lab' || labs.length < 2) return null;
+  return (
+    <select
+      className={`field rounded-full pl-4 text-sm ${className}`}
+      value={labId ?? ''}
+      onChange={e => setScope('lab', e.target.value)}
+      aria-label="Lab"
+    >
+      {labs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+    </select>
+  );
+}
+
+/**
+ * @param labPicker show the lab dropdown beside the switch. Pass false where
+ *   the page shows <LabPicker /> elsewhere, so the switch never moves.
+ */
+export function ScopeSwitcher({ className = '', fullWidth = false, labPicker = true }: { className?: string; fullWidth?: boolean; labPicker?: boolean }) {
   const { scope, labId, setScope, labs } = useScope();
   const seg = fullWidth ? 'segment flex-1 px-3' : 'segment px-3 text-sm sm:px-4 sm:text-[15px]';
   const simple: DataScope[] = ['all', 'mine'];
@@ -32,16 +52,7 @@ export function ScopeSwitcher({ className = '', fullWidth = false }: { className
           </>
         )}
       </div>
-      {scope === 'lab' && labs.length > 1 && (
-        <select
-          className={`field h-10 rounded-full pl-4 text-sm ${fullWidth ? 'w-full' : 'w-auto'}`}
-          value={labId ?? ''}
-          onChange={e => setScope('lab', e.target.value)}
-          aria-label="Lab"
-        >
-          {labs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-      )}
+      {labPicker && <LabPicker className={`h-10 ${fullWidth ? 'w-full' : 'w-auto'}`} />}
     </div>
   );
 }

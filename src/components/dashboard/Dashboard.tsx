@@ -16,7 +16,7 @@ import { groupImports, qcAlerts } from '@/lib/dashboardStats';
 import { seedDemoData } from '@/lib/demoData';
 import { hubOfSample } from '@/lib/HubContext';
 import type { LabSample } from '@/types';
-import { ScopeSwitcher } from '../ScopeSwitcher';
+import { LabPicker, ScopeSwitcher } from '../ScopeSwitcher';
 import { LabGroupsPanel } from '../LabGroupsPanel';
 import { CloudFoldersPanel } from '../CloudFoldersPanel';
 import { AdminPanel } from '../AdminPanel';
@@ -108,9 +108,18 @@ export function Dashboard() {
       <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="mr-auto min-w-0">
           <h1 className="text-[28px] leading-9 font-semibold text-slate-900">{scopeTitle(scope, selectedLab)}</h1>
-          <p className="text-[15px] text-slate-500">{subtitle}</p>
+          {scope === 'lab' && labs.length > 1 ? (
+            // The lab dropdown lives here, not beside the scope switch, so the
+            // controls on the right stay put when 'Lab' is chosen.
+            <div className="h-8 flex items-center gap-2 text-[15px] text-slate-500">
+              Everything shared into
+              <LabPicker className="h-8 w-auto max-w-[260px] bg-white border-slate-200" />
+            </div>
+          ) : (
+            <p className="h-8 flex items-center text-[15px] text-slate-500">{subtitle}</p>
+          )}
         </div>
-        <ScopeSwitcher />
+        <ScopeSwitcher labPicker={false} />
         <div className="flex gap-2">
           <button onClick={() => setPanel('labs')} className="btn btn-secondary">
             <Users className="h-4 w-4" aria-hidden="true" /> Lab groups
