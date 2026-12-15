@@ -42,6 +42,7 @@ import { seedDemoData, clearDemoData } from '@/lib/demoData';
 import { HUB_LABEL, hubOfSample, type Hub } from '@/lib/HubContext';
 import { useScope, scopeTitle } from '@/lib/ScopeContext';
 import { ScopeSwitcher } from './ScopeSwitcher';
+import { SmartSearch } from './SmartSearch';
 import { LabGroupsPanel } from './LabGroupsPanel';
 
 const SortIcon = ({ field, currentKey, direction }: { field: string; currentKey: string; direction: 'asc' | 'desc' }) => {
@@ -220,14 +221,6 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
-  // --- Filters & sort (extracted hook) ---
-  const filters = useDashboardFilters({
-    samples,
-    activeHub,
-    userId: user?.uid,
-    refreshProjects,
-  });
-
   // --- Modal state (extracted hook) ---
   const modals = useDashboardModals();
 
@@ -251,6 +244,18 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
     }
     return map;
   }, [samples, activeQCProfile]);
+
+  const flaggedIds = useMemo(() => new Set(sampleViolations.keys()), [sampleViolations]);
+
+  // --- Filters & sort (extracted hook) ---
+  const filters = useDashboardFilters({
+    samples,
+    activeHub,
+    userId: user?.uid,
+    refreshProjects,
+    projects,
+    flagged: flaggedIds,
+  });
 
   // --- UI feedback ---
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -299,13 +304,6 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
     const mine = new Set(samples.filter(s => s.userId === user?.uid).map(s => s.id));
     return selectedSampleIds.every(id => mine.has(id));
   }, [samples, selectedSampleIds, user?.uid]);
-
-  // The Type filter is remembered across visits; drop a choice from the other hub.
-  useEffect(() => {
-    const t = filters.filterType;
-    if (t !== 'all' && (activeHub === 'cell' || t === 'cell-count' || t === 'image')) filters.setFilterType('all');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeHub, filters.filterType]);
 
   const getFuzzy = (meta: any, part: string) => {
     if (!meta) return undefined;
@@ -575,33 +573,17 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
                   Manage lab groups
                 </button>
               </div>
-              <div className="relative">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Search by sample name"
-                  className="field pl-10"
-                  value={filters.searchTerm}
-                  onChange={e => filters.setSearchTerm(e.target.value)}
-                />
-              </div>
-              {isQuant && (
-                <div>
-                  <label className="field-label" htmlFor="f-type">Type</label>
-                  <select id="f-type" className="field" value={filters.filterType} onChange={e => filters.setFilterType(e.target.value)}>
-                    <option value="all">UV-Vis and fluorescence</option>
-                    <option value="spectro">UV-Vis</option>
-                    <option value="fluor">Fluorescence</option>
-                  </select>
-                </div>
-              )}
-              <div>
-                <label className="field-label" htmlFor="f-app">Application</label>
-                <select id="f-app" className="field" value={filters.filterApp} onChange={e => filters.setFilterApp(e.target.value)}>
-                  <option value="all">All applications</option>
-                  {filters.applications.map(app => <option key={app} value={app}>{app}</option>)}
-                </select>
-              </div>
+              <SmartSearch
+                hub={activeHub}
+                query={filters.query}
+                setQuery={filters.setQuery}
+                clauses={filters.clauses}
+                setClauses={filters.setClauses}
+                queryIsEnglish={filters.queryIsEnglish}
+                applications={filters.applications}
+                projectNames={projects.map(p => p.name)}
+                getIdToken={() => user!.getIdToken()}
+              />
               <div>
                 <label className="field-label" htmlFor="f-project">Project</label>
                 <div className="flex items-center gap-2">
@@ -968,6 +950,9 @@ export const SampleDashboard: React.FC<{ hub: Hub }> = ({ hub: activeHub }) => {
                     <div className="py-16 text-center">
                       <Search className="h-8 w-8 text-slate-300 mx-auto mb-2" />
                       <p className="text-[15px] text-slate-500">No samples match these filters.</p>
+                      {hasMore && (filters.clauses.length > 0 || filters.query.trim()) && (
+                        <p className="text-sm text-slate-500 mt-1">Only the most recent samples are searched. Load more to search older ones.</p>
+                      )}
                     </div>
                   )}
                 </div>

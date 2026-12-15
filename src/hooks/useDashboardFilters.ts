@@ -5,6 +5,7 @@ import { LabSample } from '@/types';
 import { hubOfSample } from '@/lib/HubContext';
 import { convertFirestoreTimestampToDate } from '@/lib/utils';
 import { createProject, deleteProject, Project } from '@/lib/projectService';
+import { Clause, looksLikeEnglish, matchesSearch, MatchContext, normalizeClause, parseShorthand } from '@/lib/smartSearch';
 
 function lsGet<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
@@ -14,9 +15,9 @@ function lsSet(key: string, v: any) {
   if (typeof window === 'undefined') return;
   try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
 }
-function ssGet(key: string, fallback: string): string {
+function ssGetJson<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
-  return sessionStorage.getItem(key) ?? fallback;
+  try { const v = sessionStorage.getItem(key); return v != null ? JSON.parse(v) : fallback; } catch { return fallback; }
 }
 
 interface UseDashboardFiltersProps {
@@ -24,17 +25,22 @@ interface UseDashboardFiltersProps {
   activeHub: 'quant' | 'cell';
   userId: string | undefined;
   refreshProjects: () => void;
+  projects: Project[];
+  /** IDs of samples with QC warnings or failures. */
+  flagged: Set<string>;
 }
 
 export interface DashboardFilters {
-  searchTerm: string;
-  setSearchTerm: (v: string) => void;
+  /** What's in the search box now. Shorthand in it applies as you type. */
+  query: string;
+  setQuery: (v: string) => void;
+  /** Conditions committed from the search box, shown as chips. */
+  clauses: Clause[];
+  setClauses: (v: Clause[]) => void;
+  /** The box holds a sentence: it applies once sent to Claude, not as you type. */
+  queryIsEnglish: boolean;
   filterGroupId: string | null;
   setFilterGroupId: (v: string | null) => void;
-  filterType: string;
-  setFilterType: (v: string) => void;
-  filterApp: string;
-  setFilterApp: (v: string) => void;
   filterProjectId: string;
   setFilterProjectId: (v: string) => void;
   sortConfig: { key: keyof LabSample | 'measuredAt'; direction: 'asc' | 'desc' };
@@ -51,23 +57,36 @@ export function useDashboardFilters({
   activeHub,
   userId,
   refreshProjects,
+  projects,
+  flagged,
 }: UseDashboardFiltersProps): DashboardFilters {
-  const [searchTerm, setSearchTermRaw] = useState(() => ssGet('dv_search', ''));
+  // Each hub keeps its own search for the browser session.
+  const searchKey = `dv_search_${activeHub}`;
+  const [query, setQueryRaw] = useState(() => ssGetJson<{ query?: string }>(searchKey, {}).query ?? '');
+  const [clauses, setClausesRaw] = useState<Clause[]>(() =>
+    (ssGetJson<{ clauses?: Clause[] }>(searchKey, {}).clauses ?? [])
+      .map(c => normalizeClause(c, activeHub))
+      .filter((c): c is Clause => c != null)
+  );
   const [filterGroupId, setFilterGroupId] = useState<string | null>(null);
-  const [filterType, setFilterTypeRaw] = useState(() => lsGet('dv_filter_type', 'all'));
-  const [filterApp, setFilterAppRaw] = useState(() => lsGet('dv_filter_app', 'all'));
   const [filterProjectId, setFilterProjectId] = useState('all');
   const [sortConfig, setSortConfig] = useState<{
     key: keyof LabSample | 'measuredAt';
     direction: 'asc' | 'desc';
   }>(() => lsGet('dv_sort', { key: 'measuredAt', direction: 'desc' }));
 
-  const setSearchTerm = useCallback((v: string) => {
-    setSearchTermRaw(v);
-    if (typeof window !== 'undefined') sessionStorage.setItem('dv_search', v);
-  }, []);
-  const setFilterType = useCallback((v: string) => { setFilterTypeRaw(v); lsSet('dv_filter_type', v); }, []);
-  const setFilterApp = useCallback((v: string) => { setFilterAppRaw(v); lsSet('dv_filter_app', v); }, []);
+  useEffect(() => {
+    try { sessionStorage.setItem(searchKey, JSON.stringify({ query, clauses })); } catch {}
+  }, [searchKey, query, clauses]);
+  const setQuery = useCallback((v: string) => setQueryRaw(v), []);
+  const setClauses = useCallback((v: Clause[]) => setClausesRaw(v), []);
+
+  const live = useMemo(() => parseShorthand(query, activeHub), [query, activeHub]);
+  const queryIsEnglish = useMemo(() => looksLikeEnglish(live.words), [live.words]);
+  const matchContext = useMemo<MatchContext>(() => ({
+    projectNames: new Map(projects.filter(p => p.id).map(p => [p.id!, p.name])),
+    flagged,
+  }), [projects, flagged]);
 
   const applications = useMemo(
     () => Array.from(new Set(samples.map(s => s.application))),
@@ -80,15 +99,16 @@ export function useDashboardFilters({
       return hubOfSample(s) === activeHub;
     });
 
+    // A sentence in the box waits for Enter; shorthand and names apply as typed.
+    const allClauses = [...clauses, ...live.clauses];
+    const words = queryIsEnglish ? [] : live.words;
+
     return hubSamples.filter(sample => {
-      const matchesSearch = sample.sampleName.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesType = filterType === 'all' || sample.sampleType === filterType;
-      const matchesApp = filterApp === 'all' || sample.application === filterApp;
       const matchesGroup = !filterGroupId || sample.replicateGroupId === filterGroupId;
       const matchesProject = filterProjectId === 'all' || (sample.projectId || '') === filterProjectId;
-      return matchesSearch && matchesType && matchesApp && matchesGroup && matchesProject;
+      return matchesGroup && matchesProject && matchesSearch(sample, allClauses, words, matchContext);
     });
-  }, [samples, activeHub, searchTerm, filterType, filterApp, filterGroupId, filterProjectId]);
+  }, [samples, activeHub, clauses, live, queryIsEnglish, matchContext, filterGroupId, filterProjectId]);
 
   const sortedSamples = useMemo(
     () =>
@@ -165,14 +185,13 @@ export function useDashboardFilters({
   );
 
   return {
-    searchTerm,
-    setSearchTerm,
+    query,
+    setQuery,
+    clauses,
+    setClauses,
+    queryIsEnglish,
     filterGroupId,
     setFilterGroupId,
-    filterType,
-    setFilterType,
-    filterApp,
-    setFilterApp,
     filterProjectId,
     setFilterProjectId,
     sortConfig,
